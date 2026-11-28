@@ -1,8 +1,35 @@
 {% extends "base.html" %}
-{% block title %}个人主页 · {{ p.name }}{% endblock %}
+{% block title %}账户 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">个人主页</span><h1>{{ settings.display_name }}</h1><p class="deck">本机身份。只有自己能打开这份记录与设置。</p></section>
-  <section class="pad"><label class="kv"><b>身份</b><span>{{ settings.display_name }}</span></label><label class="kv"><b>默认单位</b><span>{{ settings.unit }}</span></label><a class="btn ghost" href="/app/settings">编辑设置</a></section>
+  <section class="page-head">
+    <div>
+      <span class="rule">账户 · 本机身份</span>
+      <h1>{{ settings.display_name }}</h1>
+      <p class="deck">单机版没有远程账号和团队权限。业务数据只在本机 SQLite 中；换用户请在本机身份里改名，不会切换或混入他人数据。</p>
+    </div>
+    <div class="head-actions"><a class="btn ghost" href="/app/settings">设置</a></div>
+  </section>
+
+  <div class="two-actions">
+    <section class="settings-card">
+      <span class="eyebrow">交付范围</span>
+      <h3>单机 · 本地</h3>
+      <p class="fine">无登录、无云端同步。多用户和账号隔离不在本版范围，页面不展示无法使用的登录入口。</p>
+    </section>
+    <section class="settings-card">
+      <span class="eyebrow">模型</span>
+      <h3>{{ '已保存' if ai.configured else '未配置' }} · {{ '已验证' if ai.verified else '未验证' }}</h3>
+      <p class="fine">{{ ai.model or '没有模型名' }} · Key {{ ai.key_mask }}</p>
+      <a class="rail-link" href="/app/settings/ai">打开模型设置 →</a>
+    </section>
+  </div>
+
+  <section class="settings-card">
+    <div class="rail-title"><h3>最近方案</h3><a href="/app/plans">全部记录</a></div>
+    {% if records %}
+      {% for r in records %}<a class="plan-row" href="/app/plans/{{ r.id }}"><b>{{ r.summary }}</b><span>{{ r.created_at[:16].replace('T',' ') }} · {{ r.status }}</span></a>{% endfor %}
+    {% else %}<p class="fine">还没有方案。</p>{% endif %}
+  </section>
 </main>
 {% endblock %}

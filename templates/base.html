@@ -5,17 +5,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}{{ p.name }}{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
-<style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }}}</style>
+<style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }};--mono:{{ p.theme.mono }}}</style>
 </head>
-<body data-layout="{{ p.layout|default('split') }}">
+<body data-layout="{{ p.layout|default('board') }}">
 <header class="top">
-  <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.kicker }}</span></a>
-  <nav>
-    <a href="/app">工作台</a><a href="/app/records">记录</a><a href="/app/assistant">AI 助手</a><a href="/help">帮助</a>
+  <a class="brand" href="/">
+    <span class="mark">{{ p.name }}</span>
+    <span class="kick">{{ p.cn }} · {{ p.kicker }}</span>
+  </a>
+  <nav aria-label="主导航">
+    <a class="{{ 'on' if request.url.path == '/app' }}" href="/app">图纸台</a>
+    <a class="{{ 'on' if request.url.path.startswith('/app/plans') or request.url.path.startswith('/app/records') }}" href="/app/plans">方案记录</a>
+    <a class="{{ 'on' if request.url.path.startswith('/app/assistant') }}" href="/app/assistant">AI 助手</a>
+    <a class="{{ 'on' if request.url.path == '/help' }}" href="/help">帮助</a>
   </nav>
+  <div class="account-links">
+    <a href="/app/settings/ai">模型设置</a>
+    <a href="/app/me">账户</a>
+  </div>
 </header>
 {% block body %}{% endblock %}
-<footer class="foot"><span>{{ p.name }} · v0.1.0</span><span>本地单机 · 数据留在本机</span></footer>
+<footer class="foot"><span>{{ p.name }} · v0.1.1</span><span>{{ '单机交付 · 数据留在本机' if p.scope == 'local' else '在线交付' }}</span></footer>
+<script src="/static/app.js"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

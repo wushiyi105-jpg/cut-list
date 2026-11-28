@@ -1,11 +1,11 @@
-"""应用用例：执行一次对账并保存。"""
+"""应用用例：执行一次开料排布并返回可持久化结果。"""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from cut_list.domain.reconcile import DomainError, run
+from cut_list.domain.layout import DomainError, run
 
 
 def execute(fields: dict[str, Any]) -> dict[str, Any]:

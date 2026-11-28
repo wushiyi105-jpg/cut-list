@@ -1,0 +1,46 @@
+{% macro sheet_svg(sheet) %}
+{% set pad = 84 %}
+<svg class="sheet-svg" viewBox="0 0 {{ sheet.width + pad * 2 }} {{ sheet.height + pad * 2 }}"
+     role="img" aria-label="板材 {{ sheet.name }} 的切割排布，{{ sheet.placements|length }} 件">
+  <line class="dim-line" x1="{{ pad }}" y1="{{ pad - 22 }}" x2="{{ pad + sheet.width }}" y2="{{ pad - 22 }}"/>
+  <line class="dim-line" x1="{{ pad - 22 }}" y1="{{ pad }}" x2="{{ pad - 22 }}" y2="{{ pad + sheet.height }}"/>
+  <text class="dim-text" x="{{ pad + sheet.width / 2 }}" y="{{ pad - 34 }}" text-anchor="middle">{{ sheet.width }} mm</text>
+  <text class="dim-text" x="{{ pad - 36 }}" y="{{ pad + sheet.height / 2 }}" text-anchor="middle"
+        transform="rotate(-90 {{ pad - 36 }} {{ pad + sheet.height / 2 }})">{{ sheet.height }} mm</text>
+  <rect class="sheet-face" x="{{ pad }}" y="{{ pad }}" width="{{ sheet.width }}" height="{{ sheet.height }}"/>
+  {% for item in sheet.placements %}
+    <g class="part p{{ loop.index0 % 6 }}" tabindex="0" role="button"
+       data-tag="{{ item.tag }}" data-part="{{ item.part }}" data-dims="{{ item.dims }}"
+       data-grain="{{ item.grain }}" data-rotated="{{ '是' if item.rotated else '否' }}"
+       data-sheet="{{ sheet.name }}" data-x="{{ item.x }}" data-y="{{ item.y }}" aria-label="件号 {{ item.tag }}，{{ item.dims }} 毫米">
+      <rect class="part-fill" x="{{ pad + item.x }}" y="{{ pad + item.y }}" width="{{ item.w }}" height="{{ item.h }}"/>
+      <text class="part-tag" x="{{ pad + item.x + 10 }}" y="{{ pad + item.y + 40 }}">{{ item.tag }}</text>
+      {% if item.w >= 180 and item.h >= 100 %}
+        <text class="part-dims" x="{{ pad + item.x + 10 }}" y="{{ pad + item.y + 76 }}">{{ item.dims }}</text>
+      {% endif %}
+      {% if item.grain == 'Y' %}
+        <path class="grain-arrow" d="M {{ pad + item.x + item.w - 28 }} {{ pad + item.y + 18 }}
+          v {{ [item.h - 36, 24]|max }} m -9 -10 l 9 10 l 9 -10"/>
+      {% endif %}
+      {% if item.rotated %}<text class="rot-mark" x="{{ pad + item.x + item.w - 16 }}" y="{{ pad + item.y + item.h - 12 }}">↻</text>{% endif %}
+    </g>
+  {% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro sheet_card(sheet, index) %}
+<article class="sheet-figure">
+  <header class="sheet-head">
+    <div><span class="eyebrow">板材 {{ '%02d'|format(index) }}</span><h3>{{ sheet.name }}</h3></div>
+    <div class="sheet-stats"><span>{{ sheet.width }}×{{ sheet.height }} mm</span><b>{{ sheet.util }}%</b><span>{{ sheet.placements|length }} 件</span></div>
+  </header>
+  <div class="drawing-scroll">{{ sheet_svg(sheet) }}</div>
+  <p class="sheet-pan-hint">图纸较宽：左右拖动查看细节，也可用下方件号索引选中。</p>
+</article>
+{% endmacro %}
+
+{% macro drawing(sheets) %}
+<div class="drawing-stack">
+  {% for sheet in sheets %}{{ sheet_card(sheet, loop.index) }}{% endfor %}
+</div>
+{% endmacro %}

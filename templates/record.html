@@ -1,16 +1,87 @@
 {% extends "base.html" %}
-{% block title %}{{ rec.result.title }}{% endblock %}
+{% from "_drawing.html" import drawing %}
+{% block title %}{{ rec.result.title }} · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell">
-  <section class="hero small">
-    <a class="backlink" href="/app">← 回到工作台</a>
-    <span class="rule">{{ p.kicker }} · {{ rec.created_at[:16].replace('T',' ') }}</span>
-    <h1>{{ rec.result.title }}</h1>
-    <p class="deck">{{ rec.result.summary }}</p>
+<main class="shell wide">
+  <section class="result-head">
+    <div>
+      <a class="backlink" href="/app">← 回到图纸台</a>
+      <span class="rule">{{ p.cn }} · {{ rec.created_at[:16].replace('T',' ') }}</span>
+      <h1>{{ rec.result.title }}</h1>
+      <p class="deck">{{ rec.result.summary }}</p>
+    </div>
+    <div class="head-actions">
+      {% if rec.result.sheets %}<a class="btn" href="/app/records/{{ rec.id }}/print" target="_blank" rel="noopener">打印图纸</a>{% endif %}
+      <a class="btn ghost" href="/app/plans/new?copy={{ rec.id }}">复制参数再排</a>
+    </div>
   </section>
-  <div class="workspace detail">
+
+  <div class="metrics result-metrics">{% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+
+  {% if rec.result.sheets %}
+    <div class="result-layout">
+      <main class="result-main">
+        <section class="board-main detail-board">
+          <div class="board-bar">
+            <div><span class="eyebrow">切割图</span><b>{{ rec.result.layout.used_sheets }} 张使用中 · 锯缝 {{ rec.result.layout.kerf_mm }}mm</b></div>
+            <div class="board-tools"><a href="/app/records/{{ rec.id }}/print" target="_blank" rel="noopener">A3 打印版</a><a href="/app/records/{{ rec.id }}/drawing.svg">下载 SVG</a></div>
+          </div>
+          {{ drawing(rec.result.sheets) }}
+          <div class="selection-card" id="selection-card" aria-live="polite">
+            <span class="eyebrow">选中件号</span>
+            <p>点图纸或下方索引里的件号，这里显示板件、尺寸、纹向和位置。</p>
+          </div>
+        </section>
+
+        <section class="sect part-index">
+          <h3>件号索引</h3>
+          <div class="mini-table">
+            <table>
+              <thead><tr><th>件号</th><th>板件</th><th>成品尺寸</th><th>板材</th><th>X / Y</th><th>纹向</th><th>旋转</th></tr></thead>
+              <tbody>
+                {% for sheet in rec.result.sheets %}{% for item in sheet.placements %}
+                  <tr class="part-row" tabindex="0" role="button" data-tag="{{ item.tag }}" data-part="{{ item.part }}" data-dims="{{ item.dims }}" data-grain="{{ item.grain }}" data-rotated="{{ '是' if item.rotated else '否' }}" data-sheet="{{ sheet.name }}" data-x="{{ item.x }}" data-y="{{ item.y }}">
+                    <td><b>{{ item.tag }}</b></td><td>{{ item.part }}</td><td>{{ item.dims }} mm</td><td>{{ sheet.name }}</td><td>{{ item.x }} / {{ item.y }}</td><td>{{ item.grain }}</td><td>{{ '是' if item.rotated else '否' }}</td>
+                  </tr>
+                {% endfor %}{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside class="result-rail">
+        <section class="rail-block">
+          <h3>未排零件</h3>
+          {% if rec.result.unplaced %}
+            <ul class="unplaced-list">{% for item in rec.result.unplaced %}<li><b>{{ item.tag }}</b><span>{{ item.dims }}mm · {{ item.reason }}</span></li>{% endfor %}</ul>
+          {% else %}<p class="fine">全部排下。</p>{% endif %}
+        </section>
+        <section class="rail-block">
+          <h3>校验结果</h3>
+          <ul class="checks">{% for check in rec.result.checks %}<li>{{ check }}</li>{% endfor %}</ul>
+        </section>
+        <section class="rail-block actions">
+          <h3>拿走这一版</h3>
+          <a class="btn" href="/app/records/{{ rec.id }}/print" target="_blank" rel="noopener">打印图纸</a>
+          <a class="btn ghost" href="/app/records/{{ rec.id }}/export.csv">导出件号 CSV</a>
+          <a class="btn ghost" href="/app/records/{{ rec.id }}/export.md">导出复核 Markdown</a>
+          <a class="btn ghost" href="/app/records/{{ rec.id }}/drawing.svg">下载 SVG 图纸</a>
+          <p class="fine">打印页、页面图纸和 CSV 来自同一次排布结果。</p>
+        </section>
+        <details class="source">
+          <summary>查看这次输入</summary>
+          {% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}
+        </details>
+      </aside>
+    </div>
+  {% else %}
+    <div class="legacy-note">
+      <b>旧版记录</b>
+      <p>这条记录保留了当时的计算表，但没有结构化图纸。可复制参数重新排一版，旧记录仍会保留。</p>
+      <a class="btn" href="/app/plans/new?copy={{ rec.id }}">复制参数再排</a>
+    </div>
     <section class="pad result-body">
-      <div class="metrics">{% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
       {% for section in rec.result.sections %}
         <section class="sect">
           <h3>{{ section.heading }}</h3>
@@ -21,14 +92,7 @@
           {% else %}<p>{{ section.text }}</p>{% endif %}
         </section>
       {% endfor %}
-      <details class="source"><summary>查看本次输入（可复核）</summary>{% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}</details>
     </section>
-    <aside class="side actions">
-      <a class="btn" href="/app/records/{{ rec.id }}.md">导出 Markdown</a>
-      <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出 CSV</a>
-      <a class="btn ghost" href="/app">再跑一单</a>
-      <p class="fine">下载文件由同一份计算结果生成。</p>
-    </aside>
-  </div>
+  {% endif %}
 </main>
 {% endblock %}

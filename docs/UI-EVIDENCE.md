@@ -1,25 +1,32 @@
 # UI 证据
 
-本仓 8 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取。
+本仓 11 张真实浏览器截图与 1 页 A3 PDF，均由 Playwright 驱动本机 Chrome、按 CSS 视口尺寸截取。记录 `5db64634a891` 是本地样例实跑，页面、打印页和导出共用同一份结果。
 
 | 文件 | 视口 | 页面 |
 | --- | --- | --- |
-| `assets/shots/cut-list-landing-1280.png` | 1280×900 | 落地页 |
-| `assets/shots/cut-list-workbench-1280.png` | 1280×900 | 工作台 |
-| `assets/shots/cut-list-workbench-768.png` | 768×900 | 工作台 |
-| `assets/shots/cut-list-workbench-390.png` | 390×900 | 工作台 |
-| `assets/shots/cut-list-workbench-360.png` | 360×900 | 工作台 |
-| `assets/shots/cut-list-result-1280.png` | 1280×900 | 结果详情 |
-| `assets/shots/cut-list-result-390.png` | 390×900 | 结果详情 |
-| `assets/shots/cut-list-settings-390.png` | 390×900 | 设置 |
+| `assets/shots/cut-list-landing-1280.png` | 1280×900 | 落地页，真实样例图纸 |
+| `assets/shots/cut-list-workbench-1280.png` | 1280×900 | 图纸台，最近一版图纸 |
+| `assets/shots/cut-list-workbench-768.png` | 768×900 | 图纸台，平板 |
+| `assets/shots/cut-list-workbench-390.png` | 390×900 | 图纸台，手机 |
+| `assets/shots/cut-list-workbench-360.png` | 360×900 | 图纸台，手机窄屏 |
+| `assets/shots/cut-list-new-1280.png` | 1280×900 | 新建排布，样例预填 |
+| `assets/shots/cut-list-result-1280.png` | 1280×900 | 结果页，选中 P3-01 |
+| `assets/shots/cut-list-result-390.png` | 390×900 | 结果页，选中 P1-01 |
+| `assets/shots/cut-list-settings-390.png` | 390×900 | 模型设置，Key 掩码与已验证 |
+| `assets/shots/cut-list-assistant-1280.png` | 1280×900 | AI 助手，固定模拟响应草稿 |
+| `assets/cut-list-drawing.pdf` | A3 横向 | 打印页导出的真实 PDF |
 
-## 已核对的交互
+## 已核对
 
-- 工作台点「填入样例」后提交，落结果页；同一份结果供页面与 CSV / Markdown 导出。
-- 结果页保留输入回看、异常清单和导出按钮。
-- 设置页显示身份、默认单位与模型 Key 掩码；保存路径为 `data/settings.json`。
-- 360 / 390 下主按钮 48px 高，表格可横滑，正文不横向溢出。
+- 桌面图纸台：最近一版图纸占主列，未排 P5-01、校验、最近方案在侧栏；主按钮 46–48px。
+- 360 / 390：`document.documentElement.scrollWidth` 分别等于 360 / 390，页面无横向溢出；图纸容器内部横向拖动，件号索引仍可点选。
+- 360 / 390：可见的 `.btn` 与 `button` 均不低于 44px；状态同时有文字与颜色。
+- 结果页点 SVG 件号后，选中卡片显示 `P3-01 / 1200×500 / 纹向 Y / 旋转 否 / S1-1 X0 Y0`；点索引同样生效。
+- A3 PDF 一页含 12 个件号、完整尺寸表和页脚，无裁掉末行。
+- 模型设置保存 303 后刷新仍为「已保存」「已验证」，页面只显示 `••••1234`；本地 `data/settings.json` 不含明文 Key。
+- 助手截图使用 `mock-cut-list` 本地固定响应，界面已注明；真实模型连接待用户自配 Key 验证。
 
 ## 未覆盖
 
-- 真实用户试用、真实模型连接、弱网和手机键盘展开仍需实测。
+- 真实用户试用、真实第三方模型连接、弱网、手机软键盘展开仍需实测。
+- Safari / Firefox 未截图；CI 仅覆盖规则、设置、草稿与导出路径。

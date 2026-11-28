@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_drawing.html" import sheet_svg %}
 {% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
 {% block body %}
 <main class="landing">
@@ -7,17 +8,28 @@
     <h1>{{ p.headline }}</h1>
     <p class="deck">{{ p.deck }}</p>
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="cta-row"><a class="btn" href="/app/plans/new?sample=1">用样例排一张</a><a class="btn ghost" href="/app">打开图纸台</a></div>
+    <p class="fine">单机本地版 · 不需要账号 · 图纸留在本机</p>
+    <div class="hero-sample">
+      <span class="eyebrow">样例输入</span>
+      <code>板件 P1 600×400 ×2 · P3 1200×500 ×1（顺纹） · P5 2600×600 ×1</code>
+      <code>板材 S1 2440×1220 ×2 · S2 1830×915 ×1 · 锯缝 3mm</code>
+    </div>
   </section>
   <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
+    <div class="proof-head"><span class="eyebrow">真实样例 · {{ sample.layout.kerf_mm }}mm 锯缝</span><span class="chip warn">{{ sample.layout.unplaced }} 件未排</span></div>
     <h2>{{ sample.title }}</h2>
     <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+    {% if sample.sheets %}
+      <div class="landing-drawing">{{ sheet_svg(sample.sheets[0]) }}</div>
+      <p class="fine">{{ sample.sheets[0].name }} · {{ sample.sheets[0].width }}×{{ sample.sheets[0].height }}mm · 利用率 {{ sample.sheets[0].util }}%。这是规则实跑，不是效果图。</p>
+    {% endif %}
+    <div class="metrics landing-metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
   </section>
 </main>
+<section class="landing-strip">
+  <div><span class="eyebrow">给谁</span><p>做柜子、置物架的木工和小工坊。</p></div>
+  <div><span class="eyebrow">最后拿到</span><p>带件号和尺寸的切割图、未排清单、CSV 与打印页。</p></div>
+  <div><span class="eyebrow">不在本版</span><p>云端协作、账号登录。本版是单机交付。</p></div>
+</section>
 {% endblock %}

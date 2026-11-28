@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}模型设置 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head">
+    <div>
+      <a class="backlink" href="/app/settings">← 设置</a>
+      <span class="rule">模型接入 · 用户自带 Key</span>
+      <h1>填自己的模型，保存时不发请求。</h1>
+      <p class="deck">当前支持 OpenAI 兼容的 <code>/chat/completions</code>。Base URL 请填到 <code>/v1</code>。Key 在服务端加密保存，页面只显示末四位。</p>
+    </div>
+    <div class="head-actions"><a class="btn ghost" href="/app/assistant">去 AI 助手</a></div>
+  </section>
+
+  {% if saved %}<div class="notice ok">模型配置已保存。这里没有发起模型请求；「已保存」和「已验证」分开显示。</div>{% endif %}
+  {% if key_deleted %}<div class="notice">Key 已删除。地址和模型名保留，助手会回到手填状态。</div>{% endif %}
+  {% if ai.last_test_error %}
+    <div class="notice bad">
+      上次连接失败：
+      {% if ai.last_test_error == 'auth' %}Key 被模型服务拒绝（401/403），请替换 Key。
+      {% elif ai.last_test_error == 'timeout' %}连接超时，检查网络或服务地址。
+      {% elif ai.last_test_error == 'rate_limit' %}模型服务限流，稍后再试。
+      {% elif ai.last_test_error == 'network' %}连不上地址，检查 Base URL 和网络。
+      {% elif ai.last_test_error == 'key_migrated' %}旧明文 Key 已迁移为密文，请重新验证。
+      {% elif ai.last_test_error == 'not_configured' %}地址、模型名或 Key 不完整。
+      {% else %}模型返回 {{ ai.last_test_error }}，检查地址、模型名和 Key。{% endif %}
+    </div>
+  {% elif ai.last_test_at %}
+    <div class="notice ok">上次连接验证通过 · {{ ai.last_test_at[:16].replace('T',' ') }}</div>
+  {% endif %}
+
+  <section class="settings-card">
+    <div class="config-state">
+      <div><span class="eyebrow">配置状态</span><b>{{ '已保存' if ai.configured else '未配置' }}</b></div>
+      <div><span class="eyebrow">连接状态</span><b>{{ '已验证' if ai.verified else '未验证' }}</b></div>
+      <div><span class="eyebrow">当前 Key</span><b>{{ ai.key_mask }}</b></div>
+    </div>
+
+    <form method="post" action="/app/settings/ai" class="config-form">
+      <label class="field"><span>API Base URL</span><input name="base_url" value="{{ ai.base_url }}" placeholder="https://api.deepseek.com/v1" autocomplete="off"></label>
+      <label class="field"><span>模型名</span><input name="model" value="{{ ai.model }}" placeholder="deepseek-chat" autocomplete="off"></label>
+      <label class="field"><span>API Key（留空表示保留现有 Key）</span><input name="api_key" type="password" value="" placeholder="{{ ai.key_mask }}" autocomplete="new-password"><em class="field-hint">保存后只存 Fernet 密文；页面、日志、导出物都不回显原值。</em></label>
+      <div class="actionline"><button class="btn" type="submit">保存模型配置</button><span class="fine">只写本机设置文件，不发网络请求。</span></div>
+    </form>
+  </section>
+
+  <div class="two-actions">
+    <section class="settings-card">
+      <span class="eyebrow">用户主动发起</span>
+      <h3>测试连接</h3>
+      <p class="fine">用已保存的地址、模型和 Key 发一次最小请求。会产生你模型账号的少量费用。</p>
+      <form method="post" action="/app/settings/ai/test"><button class="btn ghost" type="submit" {{ 'disabled' if not ai.configured else '' }}>测试连接</button></form>
+    </section>
+    <section class="settings-card">
+      <span class="eyebrow">移除凭据</span>
+      <h3>删除 Key</h3>
+      <p class="fine">地址和模型名保留；Key 密文删除后，助手不会发请求，直接用原表单手填。</p>
+      <form method="post" action="/app/settings/ai/delete-key" onsubmit="return confirm('删除已保存的模型 Key？')"><button class="btn danger" type="submit" {{ 'disabled' if not ai.has_key else '' }}>删除 Key</button></form>
+    </section>
+  </div>
+
+  <section class="settings-card migration-note">
+    <span class="eyebrow">旧配置迁移</span>
+    <h3>历史上如果是明文保存</h3>
+    <p>应用启动读取设置时，会把旧的 <code>ai.api_key</code> 加密为 <code>api_key_ciphertext</code>，删除明文字段，并标记「Key 已迁移，待验证」。如果旧 Key 无法解密，页面显示「无法解密」，重新录入即可；已有业务记录不受影响。</p>
+    <p class="fine">加密密钥来自环境变量 <code>CUT_LIST_SECRET</code>；未设置时在本机生成 <code>data/.settings.key</code>（权限 0600，不纳入 Git）。</p>
+  </section>
+</main>
+{% endblock %}

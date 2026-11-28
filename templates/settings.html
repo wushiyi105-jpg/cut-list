@@ -2,21 +2,46 @@
 {% block title %}设置 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">设置</span><h1>本机身份与模型接入</h1><p class="deck">这是本地单机版：身份和偏好保存在本机。模型 Key 只在服务端保存，界面只显示掩码。</p></section>
-  <section class="pad">
-    <form method="post" action="/app/settings">
+  <section class="page-head">
+    <div>
+      <span class="rule">设置 · 单机交付</span>
+      <h1>本机身份、单位与模型接入。</h1>
+      <p class="deck">这是单机本地版，没有远程登录。身份、偏好、业务记录和模型配置都留在本机；模型 Key 服务端加密。</p>
+    </div>
+    <div class="head-actions"><a class="btn ghost" href="/app/me">账户页</a></div>
+  </section>
+
+  {% if request.query_params.get('saved') == 'profile' %}<div class="notice ok">本机身份已保存。</div>{% endif %}
+
+  <section class="settings-card">
+    <span class="eyebrow">使用者与默认单位</span>
+    <h3>打印件号时显示谁的项目</h3>
+    <form method="post" action="/app/settings" class="config-form">
       <label class="field"><span>使用者名称</span><input name="display_name" value="{{ settings.display_name }}" placeholder="本机用户"></label>
-      <label class="field"><span>默认币种/单位</span><input name="unit" value="{{ settings.unit }}" placeholder="元 / 件"></label>
-      <button class="btn" type="submit">保存设置</button>
+      <label class="field"><span>默认单位（仅展示，排布统一毫米）</span><input name="unit" value="{{ settings.unit }}" placeholder="mm"></label>
+      <div class="actionline"><button class="btn" type="submit">保存本机设置</button></div>
     </form>
-    <h3>模型接入（可选）</h3>
-    <form method="post" action="/app/settings/ai">
-      <label class="field"><span>API Base URL</span><input name="base_url" value="{{ ai.base_url }}" placeholder="https://api.example.com/v1"></label>
-      <label class="field"><span>模型名</span><input name="model" value="{{ ai.model }}" placeholder="gpt-4o-mini"></label>
-      <label class="field"><span>API Key（保存后只显示掩码）</span><input name="api_key" type="password" value="" placeholder="{{ ai.key_mask|default('未保存') }}"></label>
-      <div class="actionline"><button class="btn" type="submit">保存模型配置</button><a class="btn ghost" href="/app/assistant">去助手页</a></div>
-      <p class="fine">未接模型时仍可用本地规则和手工输入；不会用开发者的 Key 代跑。</p>
-    </form>
+  </section>
+
+  <section class="settings-card ai-card">
+    <div>
+      <span class="eyebrow">模型接入</span>
+      <h3>{{ '已保存模型配置' if ai.configured else '还没有配置模型' }}</h3>
+      <p class="fine">{{ ai.model or '未填模型名' }} · {{ ai.base_url or '未填 API 地址' }} · Key {{ ai.key_mask }}</p>
+      <p class="fine">连接状态：{{ '已验证' if ai.verified else '未验证' }}。保存设置不会自动发请求。</p>
+    </div>
+    <a class="btn ghost" href="/app/settings/ai">打开模型设置</a>
+  </section>
+
+  <section class="settings-card">
+    <span class="eyebrow">数据位置</span>
+    <h3>本机三个位置</h3>
+    <ul class="rules">
+      <li><b>业务记录</b>写在 <code>data/cut-list.db</code>，可用 <code>CUT_LIST_DB</code> 指向别处。</li>
+      <li><b>设置</b>写在 <code>data/settings.json</code>，模型 Key 只存密文。</li>
+      <li><b>加密密钥</b>来自 <code>CUT_LIST_SECRET</code>，未设置时在本机生成 <code>data/.settings.key</code>。</li>
+    </ul>
+    <p class="fine">备份时把数据库与设置文件一起保存；迁移到另一台机器需同时迁移加密密钥，否则重新录入 Key。</p>
   </section>
 </main>
 {% endblock %}

@@ -1,51 +1,91 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} 工作台{% endblock %}
+{% from "_drawing.html" import drawing %}
+{% block title %}图纸台 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell">
-  <section class="hero small">
-    <span class="rule">{{ p.kicker }}</span>
-    <h1>{{ p.headline }}</h1>
-    <p class="deck">{{ p.deck }}</p>
-    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-  </section>
-
-  <div class="workspace">
-    <section class="pad">
-      {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-      {% if draft %}<div class="draftbar">已带入 AI 助手草稿；确认字段后再执行。<a href="/app">清掉</a></div>{% endif %}
-      <form method="post" action="/app/run" enctype="multipart/form-data">
-        {% for f in p.fields %}
-          {% if f.type == "file" %}
-            <label class="field"><span>{{ f.label }}</span><input type="file" name="{{ f.name }}" {% if f.multiple %}multiple{% endif %} accept="{{ f.accept|default('') }}"></label>
-          {% else %}
-            <label class="field"><span>{{ f.label }}</span><textarea name="{{ f.name }}" rows="{{ f.rows|default(4) }}" placeholder="{{ f.placeholder|default('') }}">{{ values.get(f.name,'') }}</textarea></label>
-          {% endif %}
-        {% endfor %}
-        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button></div>
-        <p class="fine">结果由本地规则复算；样例和真实资料都保留在记录里，可区分。</p>
-      </form>
+<main class="shell wide">
+  {% if latest %}
+    <section class="workbench-head">
+      <div>
+        <span class="rule">图纸台 · {{ latest.created_at[:16].replace('T',' ') }}</span>
+        <h1>{{ latest.result.title }}</h1>
+        <p class="deck">{{ latest.result.summary }}</p>
+      </div>
+      <div class="head-actions">
+        <a class="btn" href="/app/plans/new">新建排布</a>
+        <a class="btn ghost" href="/app/plans/{{ latest.id }}">打开结果</a>
+      </div>
     </section>
 
-    <aside class="side">
-      <span class="eyebrow">最近处理</span>
-      {% if records %}
-        {% for r in records %}
-          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
-        {% endfor %}
-      {% else %}<p class="empty">还没有记录。先用样例跑一单。</p>{% endif %}
-      <a class="side-link" href="/app/records">全部记录 →</a>
-    </aside>
-  </div>
+    <div class="workbench-grid">
+      <main class="board-main">
+        <div class="board-bar">
+          <div><span class="eyebrow">当前图板</span><b>{{ latest.result.layout.used_sheets if latest.result.layout else '—' }} / {{ latest.result.layout.stock_sheets if latest.result.layout else '—' }} 张板</b></div>
+          <div class="board-tools">
+            {% if latest.result.sheets %}<a href="/app/records/{{ latest.id }}/print" target="_blank" rel="noopener">打印图纸</a>{% endif %}
+            <a href="/app/records/{{ latest.id }}">看全部件号</a>
+            <a href="/app/plans/new?copy={{ latest.id }}">复制参数再排</a>
+          </div>
+        </div>
+        {% if latest.result.sheets %}
+          {{ drawing(latest.result.sheets) }}
+        {% else %}
+          <div class="empty-board">
+            <h2>这是一条旧版记录</h2>
+            <p>旧记录保留了计算表，但没有结构化图纸。用「复制参数再排」生成新版图纸。</p>
+            <a class="btn" href="/app/plans/new?copy={{ latest.id }}">复制参数再排</a>
+          </div>
+        {% endif %}
+      </main>
+
+      <aside class="rail">
+        <section class="rail-block">
+          <span class="eyebrow">这一版的取舍</span>
+          <div class="rail-metrics">
+            {% for m in latest.result.metrics %}<div><span>{{ m.label }}</span><b class="{{ m.tone }}">{{ m.value }}</b></div>{% endfor %}
+          </div>
+        </section>
+        <section class="rail-block">
+          <h3>未排零件</h3>
+          {% if latest.result.unplaced %}
+            <ul class="unplaced-list">
+              {% for item in latest.result.unplaced %}<li><b>{{ item.tag }}</b><span>{{ item.dims }}mm · {{ item.reason }}</span></li>{% endfor %}
+            </ul>
+          {% else %}<p class="fine">全部排下，没有未排件。</p>{% endif %}
+        </section>
+        <section class="rail-block">
+          <div class="rail-title"><h3>最近方案</h3><a href="/app/plans">全部记录</a></div>
+          {% for r in records %}
+            <a class="plan-row" href="/app/plans/{{ r.id }}"><b>{{ r.summary[:34] }}</b><span>{{ r.created_at[:16].replace('T',' ') }} · {{ r.status }}</span></a>
+          {% endfor %}
+        </section>
+        <section class="rail-block">
+          <h3>下一版从这里开始</h3>
+          <p class="fine">录入板件清单，确认尺寸与纹向，再生成图纸。模型只提字段，正式排布仍由规则复算。</p>
+          <a class="rail-link" href="/app/assistant">让 AI 帮我填 →</a>
+        </section>
+      </aside>
+    </div>
+  {% else %}
+    <section class="first-start">
+      <div class="start-copy">
+        <span class="rule">首用 · 还没有方案</span>
+        <h1>先排一张能带去车间的图。</h1>
+        <p class="deck">板件、板材、锯缝一次录清。图纸按板材分页，件号和尺寸直接标在板上，未排件另列。</p>
+        <div class="cta-row">
+          <a class="btn" href="/app/plans/new?sample=1">用样例开一张</a>
+          <a class="btn ghost" href="/app/plans/new">录自己的板件</a>
+        </div>
+        <a class="rail-link" href="/app/assistant">或让 AI 从一段说明提字段 →</a>
+      </div>
+      <div class="start-rules">
+        <span class="eyebrow">录入约定</span>
+        <ol>
+          <li><b>尺寸</b>统一到毫米，支持写 600、600mm、60cm。</li>
+          <li><b>纹向</b>顺纹写 Y，不允许旋转；无纹写 N，可旋转。</li>
+          <li><b>锯缝</b>是相邻件之间的最小间距。</li>
+        </ol>
+      </div>
+    </section>
+  {% endif %}
 </main>
-{% endblock %}
-{% block scripts %}
-<script>
-const sample = {{ p.sample|tojson }};
-document.getElementById('fill-sample')?.addEventListener('click', () => {
-  for (const [k, v] of Object.entries(sample)) {
-    const el = document.querySelector(`[name="${k}"]`);
-    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
-  }
-});
-</script>
 {% endblock %}

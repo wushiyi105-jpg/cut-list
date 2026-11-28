@@ -1,0 +1,37 @@
+{% from "_drawing.html" import sheet_svg %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>打印图纸 · {{ rec.result.title }}</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>:root{--bg:#f4ecd9;--surface:#fbf6e8;--ink:#322a1f;--muted:#746957;--line:#cdbd9e;--accent:#a84322;--accent2:#466348;--radius:2px;--body:system-ui,sans-serif;--display:Georgia,serif;--mono:"Cascadia Mono",Consolas,monospace}</style>
+</head>
+<body class="print-body">
+<div class="print-toolbar">
+  <a href="/app/records/{{ rec.id }}">← 回到结果</a>
+  <button type="button" onclick="window.print()">打印 / 存为 PDF</button>
+</div>
+{% if rec.result.sheets %}
+  {% for sheet in rec.result.sheets %}
+    <section class="print-sheet">
+      <header class="print-head">
+        <div><b>{{ p.name }}</b><span>开料图纸 · {{ rec.result.layout.kerf_mm }}mm 锯缝</span></div>
+        <div><b>{{ sheet.name }}</b><span>{{ sheet.width }}×{{ sheet.height }}mm · {{ sheet.placements|length }} 件 · 利用率 {{ sheet.util }}%</span></div>
+        <div><b>{{ rec.created_at[:16].replace('T',' ') }}</b><span>记录 {{ rec.id }}</span></div>
+      </header>
+      <div class="print-drawing">{{ sheet_svg(sheet) }}</div>
+      <table class="print-parts">
+        <thead><tr><th>件号</th><th>板件</th><th>尺寸 mm</th><th>X</th><th>Y</th><th>纹向</th><th>旋转</th></tr></thead>
+        <tbody>{% for item in sheet.placements %}<tr><td>{{ item.tag }}</td><td>{{ item.part }}</td><td>{{ item.dims }}</td><td>{{ item.x }}</td><td>{{ item.y }}</td><td>{{ item.grain }}</td><td>{{ '是' if item.rotated else '否' }}</td></tr>{% endfor %}</tbody>
+      </table>
+      <footer class="print-foot"><span>按件号和尺寸下料；相邻件保留 {{ rec.result.layout.kerf_mm }}mm 锯缝。</span><span>{{ sheet.name }} / {{ rec.result.layout.used_sheets }} 张使用中</span></footer>
+    </section>
+  {% endfor %}
+{% else %}
+  <section class="print-sheet"><h1>这条记录没有结构化图纸</h1><p>请回到结果页复制参数重新排布。</p></section>
+{% endif %}
+<script>window.addEventListener('load', () => { if (location.hash === '#print') setTimeout(() => window.print(), 200); });</script>
+</body>
+</html>

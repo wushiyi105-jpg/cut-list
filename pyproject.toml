@@ -1,7 +1,7 @@
 [project]
 name = "cut-list"
-version = "0.1.0"
-description = "采购开料清单：对齐采购单与送货单，按箱规换算并导出差异。"
+version = "0.1.1"
+description = "开料图纸：按板材、锯缝与纹向排布板件，输出带件号和尺寸的可打印切割图。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -15,10 +15,12 @@ dependencies = [
   "pydantic>=2.7,<3",
   "python-multipart>=0.0.9,<1",
   "typer>=0.12,<1",
+  "cryptography>=42,<47",
+  "httpx>=0.27,<1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "httpx>=0.27,<1", "ruff>=0.6,<1"]
+dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
 
 [build-system]
 requires = ["hatchling"]

@@ -2,12 +2,33 @@
 {% block title %}帮助 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
-  <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
-    <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+  <section class="page-head">
+    <div>
+      <span class="rule">帮助</span>
+      <h1>怎么排、怎么打印、失败去哪找。</h1>
+      <p class="deck">Cut List 是单机本地版。开始只需板件与板材两张清单；成品是带件号和尺寸的图纸。</p>
+    </div>
+  </section>
+  <section class="pad prose help-prose">
+    <h3>第一次排布</h3>
+    <ol><li>点「图纸台」→「新建排布」。</li><li>板件清单每行写 part,w,h,qty,grain，板材清单每行写 sheet,w,h,qty。</li><li>点「生成切割排布」，得到结果页和打印图纸。</li><li>点「打印图纸」，浏览器打印为 A3 横向；或下载 SVG。</li></ol>
+
+    <h3>常见错误</h3>
+    <ul>
+      <li><b>板件清单第 2 行宽不是可识别尺寸</b>：可在单元格写 600、600mm 或 60cm。</li>
+      <li><b>纹向只能 Y/N</b>：顺纹 Y 不允许旋转；无纹 N 可以旋转。</li>
+      <li><b>超板</b>：件号会列在未排清单，换更大板材或改尺寸后再排。</li>
+      <li><b>间距小于锯缝</b>：规则会拒绝排布并给出件号对，先调锯缝或板件。</li>
+    </ul>
+
+    <h3>数据与回访</h3>
+    <p>业务记录在 <code>data/cut-list.db</code>；设置与模型配置在 <code>data/settings.json</code>。每条结果都有稳定记录页，退出后从「方案记录」重新打开。旧版结果保留；复制参数可生成新版图纸。</p>
+
+    <h3>模型没有接通</h3>
+    <p>助手不会假装成 AI 解析。未配置、鉴权失败、限流、超时或输出不合法时，原始说明保留，直接回原表单手填即可。Key 由使用者自带并在服务端加密，页面只显示末四位；真实连接需你主动配置后测试。</p>
+
+    <h3>支持</h3>
+    <p>在 GitHub 仓开 Issue，附记录 ID、操作步骤和错误句子；不要贴 API Key 或客户隐私。</p>
   </section>
 </main>
 {% endblock %}

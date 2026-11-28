@@ -1,12 +1,31 @@
 {% extends "base.html" %}
-{% block title %}记录 · {{ p.name }}{% endblock %}
+{% block title %}方案记录 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">{{ p.kicker }}</span><h1>所有处理记录</h1><p class="deck">每条记录都保留输入和结果，可打开复核或重新导出。</p></section>
-  <section class="pad">
+<main class="shell">
+  <section class="page-head">
+    <div>
+      <span class="rule">方案记录 · 回访入口</span>
+      <h1>每一版排布都能找回来。</h1>
+      <p class="deck">记录保留输入、件号、未排清单和导出文件；打开可复核或复制参数再排一版。</p>
+    </div>
+    <div class="head-actions"><a class="btn" href="/app/plans/new">新建排布</a></div>
+  </section>
+  <section class="plan-list-card">
     {% if records %}
-      <div class="record-list">{% for r in records %}<a class="record-row" href="/app/records/{{ r.id }}"><b>{{ r.summary }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span><em>{{ r.status }}</em></a>{% endfor %}</div>
-    {% else %}<p class="empty">还没有记录。</p>{% endif %}
+      <div class="plan-list">
+        <div class="plan-list-head"><span>方案</span><span>状态</span><span>时间</span><span></span></div>
+        {% for r in records %}
+          <a class="plan-list-row" href="/app/plans/{{ r.id }}">
+            <b>{{ r.summary }}</b>
+            <span class="chip {{ 'warn' if r.status == 'partial' else 'ok' }}">{{ '部分未排' if r.status == 'partial' else '全部排下' }}</span>
+            <time>{{ r.created_at[:16].replace('T',' ') }}</time>
+            <em>打开 →</em>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-board"><h2>还没有方案</h2><p>先用样例开一张，或录自己的板件。</p><a class="btn" href="/app/plans/new?sample=1">用样例开一张</a></div>
+    {% endif %}
   </section>
 </main>
 {% endblock %}

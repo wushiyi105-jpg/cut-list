@@ -1,25 +1,32 @@
-"""FastAPI + Jinja 页面装配。"""
+"""FastAPI + Jinja 页面装配。业务计算在 domain，模型在 adapters。"""
 from __future__ import annotations
 
 import csv
 import io
-import json
+import os
+from html import escape
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from cut_list.adapters.db import init_db, store
+from cut_list.adapters.model_api import OpenAICompatibleClient
+from cut_list.app.assistant import generate_draft
 from cut_list.app.service import execute
-from cut_list.domain.reconcile import DomainError
+from cut_list.domain.layout import DomainError
 from cut_list.iface.config import PRODUCT
+from cut_list.iface.settings_store import SettingsError, SettingsStore
+from cut_list.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
+settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
 
@@ -28,29 +35,46 @@ app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 init_db()
 
 
-def load_settings() -> dict[str, Any]:
-    defaults = {"display_name": "本机用户", "unit": "件"}
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    return {**defaults, **data}
+class DraftRequest(BaseModel):
+    text: str = ""
 
 
-def load_ai() -> dict[str, Any]:
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    ai = data.get("ai", {})
-    key = ai.get("api_key", "")
-    return {"base_url": ai.get("base_url", ""), "model": ai.get("model", ""),
-            "key_mask": ("••••" + key[-4:]) if key else "未保存"}
+def build_model_client(config: dict[str, str]) -> ModelClient:
+    timeout = float(os.getenv("CUT_LIST_AI_TIMEOUT", "45"))
+    return OpenAICompatibleClient(config["base_url"], config["model"], config["api_key"], timeout=timeout)
 
 
-def save_settings(**patch: Any) -> None:
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    data.update(patch)
-    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+def _model_error(code: str, message: str) -> dict[str, str]:
+    return {"code": code, "message": message}
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _make_draft(text: str) -> tuple[dict[str, Any] | None, dict[str, str] | None, dict[str, Any]]:
+    view = settings_store.ai_view()
+    if not view["configured"]:
+        return None, _model_error("not_configured", "尚未保存完整的模型地址、模型名和 Key；输入已保留，可继续手填。"), view
+    try:
+        config = settings_store.ai_config()
+        if config is None:
+            return None, _model_error("not_configured", "模型 Key 无法读取；请重新录入。"), view
+        draft = generate_draft(text, build_model_client(config), model_label=config["model"])
+    except ModelError as exc:
+        return None, _model_error(exc.code, exc.message), view
+    except SettingsError as exc:
+        return None, _model_error("settings_error", str(exc)), view
+    return draft, None, view
+
+
+def _save_draft(text: str, draft: dict[str, Any]) -> str:
+    draft_id = "draft-" + uuid4().hex[:10]
+    result = {
+        "title": "AI 字段草稿",
+        "summary": draft["summary"],
+        "metrics": [],
+        "sections": [],
+        **draft,
+    }
+    store.save("assistant-draft", "draft", draft["fields"], result, draft_id)
+    return draft_id
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -61,16 +85,31 @@ def landing(request: Request):
 
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
+    if request.query_params.get("draft"):
+        return RedirectResponse(f"/app/plans/new?draft={request.query_params['draft']}", status_code=303)
+    latest = store.latest("cut-list")
+    records = store.list("cut-list", 6)
+    return TEMPLATES.TemplateResponse(request, "index.html", {"latest": latest, "records": records})
+
+
+@app.get("/app/plans/new", response_class=HTMLResponse)
+def plan_new(request: Request):
+    values: dict[str, str] = {}
     draft = None
-    vals = {}
     draft_id = request.query_params.get("draft")
     if draft_id:
         rec = store.get(draft_id)
         if rec and rec["kind"] == "assistant-draft":
             draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("cut-list", 6), "draft": draft, "error": None,
+            values = {name: str(value) for name, value in rec["fields"].items()}
+    elif request.query_params.get("copy"):
+        source = store.get(request.query_params["copy"])
+        if source and source["kind"] == "cut-list":
+            values = {item["name"]: str(source["fields"].get(item["name"], "")) for item in PRODUCT["fields"]}
+    elif request.query_params.get("sample"):
+        values = dict(PRODUCT["sample"])
+    return TEMPLATES.TemplateResponse(request, "new.html", {
+        "values": values, "draft": draft, "error": None, "sample": PRODUCT["sample"],
     })
 
 
@@ -79,56 +118,24 @@ async def run_product(request: Request):
     form = await request.form()
     fields = {}
     for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+        fields[item["name"]] = str(form.get(item["name"], ""))
     try:
         data = execute(fields)
         store.save("cut-list", data["status"], data["fields"], data["result"], data["id"])
     except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("cut-list", 6), "draft": None, "error": str(exc),
+        return TEMPLATES.TemplateResponse(request, "new.html", {
+            "values": fields, "draft": None, "error": str(exc), "sample": PRODUCT["sample"],
         }, status_code=400)
-    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+    return RedirectResponse(f"/app/plans/{data['id']}", status_code=303)
 
 
+@app.get("/app/plans", response_class=HTMLResponse)
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
     return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("cut-list", 40)})
 
 
-@app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
-def export_md(record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
-
-
-@app.get("/app/records/{record_id}.csv", response_class=PlainTextResponse)
-def export_csv(record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    content = rec["result"].get("artifact", {}).get("content", "")
-    if not content:
-        rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
-        out = io.StringIO()
-        w = csv.DictWriter(out, fieldnames=["label", "value"])
-        w.writeheader()
-        w.writerows(rows)
-        content = out.getvalue()
-    return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
-
-
+@app.get("/app/plans/{record_id}", response_class=HTMLResponse)
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
 def record_detail(request: Request, record_id: str):
     rec = store.get(record_id)
@@ -137,17 +144,67 @@ def record_detail(request: Request, record_id: str):
     return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
 
 
+@app.get("/app/records/{record_id}/print", response_class=HTMLResponse)
+@app.get("/app/plans/{record_id}/print", response_class=HTMLResponse)
+def print_sheet(request: Request, record_id: str):
+    rec = store.get(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    return TEMPLATES.TemplateResponse(request, "print.html", {"rec": rec})
+
+
+@app.get("/app/records/{record_id}/drawing.svg")
+@app.get("/app/plans/{record_id}/drawing.svg")
+def drawing_svg(record_id: str):
+    rec = store.get(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    svg = _drawing_svg(rec)
+    if not svg:
+        return PlainTextResponse("旧记录没有可下载的结构化图纸，请重新排布", status_code=409)
+    return Response(svg, media_type="image/svg+xml",
+                    headers={"Content-Disposition": f'attachment; filename="cut-list-{record_id}.svg"'})
+
+
+@app.get("/app/records/{record_id}/export.md", response_class=PlainTextResponse)
+@app.get("/app/plans/{record_id}/export.md", response_class=PlainTextResponse)
+def export_md(record_id: str):
+    rec = store.get(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
+
+
+@app.get("/app/records/{record_id}/export.csv", response_class=PlainTextResponse)
+@app.get("/app/plans/{record_id}/export.csv", response_class=PlainTextResponse)
+def export_csv(record_id: str):
+    rec = store.get(record_id)
+    if rec is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    content = rec["result"].get("artifact", {}).get("content", "")
+    if not content:
+        rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=["label", "value"])
+        writer.writeheader()
+        writer.writerows(rows)
+        content = out.getvalue()
+    return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
+
+
 def _markdown(rec: dict[str, Any]) -> str:
     lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
-    for m in rec["result"].get("metrics", []):
-        lines.append(f"- **{m['label']}**：{m['value']}")
+    for metric in rec["result"].get("metrics", []):
+        lines.append(f"- **{metric['label']}**：{metric['value']}")
     for section in rec["result"].get("sections", []):
         lines += ["", f"## {section['heading']}"]
         if section.get("type") == "table":
             lines.append("| " + " | ".join(section["columns"]) + " |")
             lines.append("| " + " | ".join("---" for _ in section["columns"]) + " |")
             for row in section["rows"]:
-                lines.append("| " + " | ".join(str(v) for v in row) + " |")
+                lines.append("| " + " | ".join(str(value) for value in row) + " |")
         elif section.get("type") == "list":
             for item in section.get("items", []):
                 lines.append(f"- {item}")
@@ -158,50 +215,155 @@ def _markdown(rec: dict[str, Any]) -> str:
 
 @app.get("/app/assistant", response_class=HTMLResponse)
 def assistant(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"proposal": None, "text": ""})
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {
+        "proposal": None, "text": "", "draft_id": None, "error": None,
+        "ai": settings_store.ai_view(),
+    })
 
 
 @app.post("/app/assistant", response_class=HTMLResponse)
 async def assistant_run(request: Request, text: str = Form("")):
-    from cut_list.domain.reconcile import assistant_proposal
-    proposal = assistant_proposal(text)
-    draft_id = None
-    fields = {k: str(v) for k, v in proposal.get("fields", {}).items()}
-    record_id = "draft-" + uuid4().hex[:8]
-    store.save("assistant-draft", "draft", fields, {"summary": "AI 草稿", "title": "字段草稿", "metrics": [], "sections": []}, record_id)
-    draft_id = record_id
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"proposal": proposal, "text": text, "draft_id": draft_id})
+    text = text.strip()
+    if not text:
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {
+            "proposal": None, "text": "", "draft_id": None,
+            "error": _model_error("empty", "没有收到说明；输入已保留，可继续手填。"),
+            "ai": settings_store.ai_view(),
+        }, status_code=400)
+    draft, error, view = _make_draft(text)
+    if error:
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {
+            "proposal": None, "text": text, "draft_id": None, "error": error, "ai": view,
+        }, status_code=422)
+    assert draft is not None
+    draft_id = _save_draft(text, draft)
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {
+        "proposal": draft, "text": text, "draft_id": draft_id, "error": None, "ai": view,
+    })
+
+
+@app.post("/api/assistant/drafts")
+def api_assistant_draft(payload: DraftRequest):
+    text = payload.text.strip()
+    if not text:
+        return JSONResponse(status_code=400, content={"error": _model_error("empty", "text 不能为空")})
+    draft, error, view = _make_draft(text)
+    if error:
+        return JSONResponse(status_code=422, content={"error": error, "configured": view["configured"]})
+    assert draft is not None
+    draft_id = _save_draft(text, draft)
+    return {"draft_id": draft_id, "summary": draft["summary"], "fields": draft["fields"],
+            "field_proposals": draft["field_proposals"], "missing": draft["missing"],
+            "needs_review": draft["needs_review"], "source": draft["model"]}
+
+
+@app.post("/api/assistant/drafts/{draft_id}/apply")
+def api_apply_draft(draft_id: str):
+    rec = store.get(draft_id)
+    if rec is None or rec["kind"] != "assistant-draft":
+        return JSONResponse(status_code=404, content={"error": _model_error("not_found", "草稿不存在")})
+    return {"redirect": f"/app/plans/new?draft={draft_id}", "fields": rec["fields"],
+            "requires_confirmation": True}
 
 
 @app.get("/app/me", response_class=HTMLResponse)
 def me(request: Request):
-    return TEMPLATES.TemplateResponse(request, "me.html", {"settings": load_settings()})
+    return TEMPLATES.TemplateResponse(request, "me.html", {
+        "settings": settings_store.read(), "ai": settings_store.ai_view(), "records": store.list("cut-list", 5),
+    })
 
 
 @app.get("/app/settings", response_class=HTMLResponse)
 def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"settings": load_settings(), "ai": load_ai()})
+    return TEMPLATES.TemplateResponse(request, "settings.html", {
+        "settings": settings_store.read(), "ai": settings_store.ai_view(),
+    })
 
 
 @app.post("/app/settings")
-def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
-    save_settings(display_name=display_name, unit=unit)
-    return RedirectResponse("/app/settings", status_code=303)
+def save_profile(display_name: str = Form("本机用户"), unit: str = Form("mm")):
+    settings_store.save_profile(display_name, unit)
+    return RedirectResponse("/app/settings?saved=profile", status_code=303)
+
+
+@app.get("/app/settings/ai", response_class=HTMLResponse)
+def settings_ai(request: Request):
+    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {
+        "settings": settings_store.read(), "ai": settings_store.ai_view(),
+        "saved": request.query_params.get("saved") == "1",
+        "key_deleted": request.query_params.get("key") == "deleted",
+    })
 
 
 @app.post("/app/settings/ai")
 def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    ai = data.get("ai", {})
-    ai.update({"base_url": base_url, "model": model})
-    if api_key.strip():
-        ai["api_key"] = api_key.strip()
-    data["ai"] = ai
-    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
-    return RedirectResponse("/app/settings", status_code=303)
+    settings_store.save_ai(base_url, model, api_key)
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.post("/app/settings/ai/test")
+def test_ai():
+    try:
+        config = settings_store.ai_config()
+    except SettingsError:
+        settings_store.mark_test(False, "settings_error")
+        return RedirectResponse("/app/settings/ai", status_code=303)
+    if config is None:
+        settings_store.mark_test(False, "not_configured")
+        return RedirectResponse("/app/settings/ai", status_code=303)
+    try:
+        build_model_client(config).test_connection()
+    except ModelError as exc:
+        settings_store.mark_test(False, exc.code)
+        return RedirectResponse("/app/settings/ai", status_code=303)
+    except SettingsError:
+        settings_store.mark_test(False, "settings_error")
+        return RedirectResponse("/app/settings/ai", status_code=303)
+    settings_store.mark_test(True)
+    return RedirectResponse("/app/settings/ai", status_code=303)
+
+
+@app.post("/app/settings/ai/delete-key")
+def delete_ai_key():
+    settings_store.delete_key()
+    return RedirectResponse("/app/settings/ai?key=deleted", status_code=303)
 
 
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
     return TEMPLATES.TemplateResponse(request, "help.html", {})
+
+
+def _drawing_svg(rec: dict[str, Any]) -> str:
+    """从同一份结果生成可下载的多板 SVG，不让页面另算一遍。"""
+    sheets = rec.get("result", {}).get("sheets") or []
+    if not sheets:
+        return ""
+    pad = 90
+    width = max(sheet["width"] for sheet in sheets) + pad * 2
+    heights = [sheet["height"] + pad * 2 + 60 for sheet in sheets]
+    total = sum(heights)
+    parts: list[str] = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{total}" viewBox="0 0 {width} {total}">',
+        f'<rect width="{width}" height="{total}" fill="#fbf6e8"/>',
+    ]
+    offset = 0
+    for sheet, box_height in zip(sheets, heights):
+        parts.append(f'<g transform="translate(0 {offset})">')
+        parts.append(f'<text x="{pad}" y="42" font-family="Georgia,serif" font-size="28" fill="#322a1f">'
+                     f'{escape(rec["result"]["title"])} · {escape(sheet["name"])}</text>')
+        parts.append(f'<rect x="{pad}" y="{pad}" width="{sheet["width"]}" height="{sheet["height"]}" '
+                     f'fill="#f4ecd9" stroke="#8e7957" stroke-width="3"/>')
+        for item in sheet["placements"]:
+            x, y = pad + item["x"], pad + item["y"]
+            parts.append(f'<rect x="{x}" y="{y}" width="{item["w"]}" height="{item["h"]}" '
+                         f'fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>')
+            parts.append(f'<text x="{x + 8}" y="{y + 34}" font-family="Cascadia Mono,monospace" '
+                         f'font-size="30" fill="#322a1f">{escape(item["tag"])}</text>')
+            parts.append(f'<text x="{x + 8}" y="{y + 66}" font-family="Cascadia Mono,monospace" '
+                         f'font-size="24" fill="#675b49">{item["w"]}×{item["h"]}</text>')
+        parts.append("</g>")
+        offset += box_height
+    parts.append("</svg>")
+    return "\n".join(parts)

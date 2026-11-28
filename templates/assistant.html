@@ -1,21 +1,98 @@
 {% extends "base.html" %}
-{% block title %}AI 助手 · {{ p.name }}{% endblock %}
+{% block title %}AI 字段草稿 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">AI 助手 · 草稿优先</span><h1>让 AI 先填一遍，再自己确认</h1><p class="deck">它只提出字段候选和来源；金额、日期、排程和数量由本地规则复算，正式保存仍走原来的表单。</p></section>
-  <section class="pad">
-    <form method="post" action="/app/assistant">
-      <label class="field"><span>把原始说明贴进来</span><textarea name="text" rows="8" placeholder="粘贴单据、备注或需求说明；没有模型 Key 时走本地规则。">{{ text }}</textarea></label>
-      <div class="actionline"><button class="btn" type="submit">生成字段草稿</button><a class="btn ghost" href="/app/settings/ai">模型设置</a></div>
-    </form>
-    {% if proposal %}
-      <div class="draftbox">
-        <span class="eyebrow">字段候选 · {{ proposal.source|default('本地规则') }}</span>
-        {% for k, v in proposal.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}
-        {% for note in proposal.notes %}<p class="fine">{{ note }}</p>{% endfor %}
-        {% if draft_id %}<a class="btn" href="/app?draft={{ draft_id }}">带着草稿去工作台</a>{% endif %}
-      </div>
-    {% endif %}
+<main class="shell">
+  <section class="page-head">
+    <div>
+      <span class="rule">AI 助手 · 只提字段，不替你排布</span>
+      <h1>把一段说明，变成可核对的板件清单。</h1>
+      <p class="deck">助手从你主动粘贴的需求里提取板件名、尺寸、单位、数量、纹向和板材候选。确认后再进原表单；排布、锯缝、重叠仍由规则复算。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/settings/ai">模型设置</a>
+      <button class="btn ghost" type="button" id="fill-ai-sample">填入示例说明</button>
+    </div>
   </section>
+
+  <section class="ai-status">
+    <div><span class="eyebrow">模型</span><b>{{ ai.model or '未填写模型名' }}</b><small>{{ ai.base_url or '未填写 API 地址' }}</small></div>
+    <div class="status-pair">
+      <span class="chip {{ 'ok' if ai.configured else 'warn' }}">{{ '配置已保存' if ai.configured else '未配置' }}</span>
+      <span class="chip {{ 'ok' if ai.verified else 'muted' }}">{{ '连接已验证' if ai.verified else '连接未验证' }}</span>
+      <span class="chip muted">Key {{ ai.key_mask }}</span>
+    </div>
+  </section>
+
+  {% if not ai.configured %}
+    <div class="alert quiet"><b>模型还没接通</b><span>这里不会用本地关键词假装成 AI 解析。请先在模型设置填自己的 API 地址、模型名和 Key，或直接在表单手填。</span><a href="/app/settings/ai">去配置</a></div>
+  {% endif %}
+  {% if error %}
+    <div class="alert"><b>{{ error.code }}</b><span>{{ error.message }}</span><a href="#assistant-text">改说明或手填</a></div>
+  {% endif %}
+
+  <div class="assistant-grid">
+    <section class="pad">
+      <form method="post" action="/app/assistant" id="assistant-form">
+        <label class="field" id="assistant-text">
+          <span>原始说明</span>
+          <textarea name="text" id="assistant-textarea" rows="10" placeholder="例：侧板 600×400mm 2块，顺纹；搁板 800×300mm 3块；板材 2440×1220mm 2张，锯缝 3mm。">{{ text }}</textarea>
+          <em class="field-hint">只把你主动提供的文字发给模型；不会带上数据库里的旧记录。最多 8000 字。</em>
+        </label>
+        <div class="actionline">
+          <button class="btn" type="submit">生成字段草稿</button>
+          <a class="btn ghost" href="/app/plans/new">直接手填</a>
+        </div>
+      </form>
+      <p class="fine">真实模型连接由你点击后发起；本页不会在保存设置时自动请求模型。费用结算在你的模型账号。</p>
+    </section>
+
+    <aside class="assistant-notes">
+      <section>
+        <span class="eyebrow">模型拿到什么</span>
+        <p class="fine">只有上面的说明和固定提示词。不会打包用户 Key、数据库记录或其他项目。</p>
+      </section>
+      <section>
+        <span class="eyebrow">模型返回什么</span>
+        <p class="fine">JSON 字段候选与原文引语；缺失项单独标出。服务端按 Pydantic 校验类型、数量和纹向。</p>
+      </section>
+      <section>
+        <span class="eyebrow">失败怎么办</span>
+        <p class="fine">鉴权失败、限流、超时或输出不合法，都保留原说明，回到手填；不会丢失输入。</p>
+      </section>
+    </aside>
+  </div>
+
+  {% if proposal %}
+    <section class="draft-review">
+      <header class="draft-review-head">
+        <div><span class="eyebrow">字段候选 · {{ proposal.model }}</span><h2>{{ proposal.summary }}</h2></div>
+        <div class="draft-actions">
+          {% if draft_id %}<a class="btn" href="/app/plans/new?draft={{ draft_id }}">填入开料表单</a>{% endif %}
+          <a class="btn ghost" href="/app/plans/new">打开空白表单</a>
+        </div>
+      </header>
+      <div class="draft-table mini-table">
+        <table>
+          <thead><tr><th>字段</th><th>候选值</th><th>来源</th><th>状态</th></tr></thead>
+          <tbody>
+            {% for item in proposal.field_proposals %}
+              <tr class="{{ 'pending' if item.status == '待确认' else '' }}"><td>{{ item.label }}</td><td>{{ item.value }}</td><td>{{ item.source }}</td><td><span class="chip warn">{{ item.status }}</span></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if proposal.notes %}<ul class="bullet">{% for note in proposal.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+      <p class="fine">草稿只是预填；你仍可改字段、撤销或重新生成。点「填入开料表单」后才进入原业务校验与正式保存。</p>
+    </section>
+  {% endif %}
 </main>
+{% endblock %}
+{% block scripts %}
+<script>
+const aiSample = {{ p.ai_sample|tojson }};
+document.getElementById('fill-ai-sample')?.addEventListener('click', () => {
+  const box = document.getElementById('assistant-textarea');
+  if (box) { box.value = aiSample; box.focus(); }
+});
+</script>
 {% endblock %}

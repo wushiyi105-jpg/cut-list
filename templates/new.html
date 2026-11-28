@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}新建排布 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="page-head">
+    <div>
+      <a class="backlink" href="/app">← 回到图纸台</a>
+      <span class="rule">新建方案 · 单机交付</span>
+      <h1>录入板件，生成能照着锯的图。</h1>
+      <p class="deck">尺寸默认毫米，grain 顺纹写 Y、可旋转写 N。提交后先排布，再做边界、重叠、锯缝和纹向校验。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ai" href="/app/assistant">让 AI 帮我填</a>
+      <button class="btn ghost" type="button" id="fill-sample">填入样例</button>
+    </div>
+  </section>
+
+  {% if draft %}
+    <div class="draftbar">
+      <div><b>已带入 AI 草稿</b><span>{{ draft.result.summary }} · 来源 {{ draft.result.model }}</span></div>
+      <a href="/app/assistant">回助手核对待确认字段</a>
+    </div>
+  {% endif %}
+  {% if error %}<div class="alert"><b>这一项还不能排</b><span>{{ error }}</span><a href="#parts">改板件清单</a></div>{% endif %}
+
+  <div class="entry-grid">
+    <form method="post" action="/app/run" class="pad entry-form" novalidate>
+      {% for f in p.fields %}
+        <label class="field" id="{{ f.name }}">
+          <span>{{ f.label }}</span>
+          {% if f.rows and f.rows > 1 %}
+            <textarea name="{{ f.name }}" rows="{{ f.rows }}" placeholder="{{ f.placeholder|default('') }}" spellcheck="false">{{ values.get(f.name,'') }}</textarea>
+          {% else %}
+            <input name="{{ f.name }}" value="{{ values.get(f.name,'') }}" placeholder="{{ f.placeholder|default('') }}" inputmode="numeric">
+          {% endif %}
+          <em class="field-hint">{{ f.hint }}</em>
+        </label>
+      {% endfor %}
+      <div class="actionline">
+        <button class="btn big" type="submit">{{ p.action }}</button>
+        <a class="btn ghost" href="/app/assistant">先用 AI 提字段</a>
+      </div>
+      <p class="fine">正式保存仍走原有校验；AI 只填候选，不会替你确认尺寸和纹向。</p>
+    </form>
+
+    <aside class="entry-help">
+      <section>
+        <span class="eyebrow">最少要有的四样</span>
+        <ol class="rules">
+          <li><b>板件名</b>用来打印件号，例如「侧板」。</li>
+          <li><b>宽×高</b>默认毫米；60cm 会换算成 600mm。</li>
+          <li><b>数量</b>生成带序号的件号，如 侧板-01。</li>
+          <li><b>纹向</b>Y 不旋转，N 允许旋转。</li>
+        </ol>
+      </section>
+      <section>
+        <span class="eyebrow">出错时</span>
+        <p class="fine">错误会标明第几行、哪一列和怎么改；输入会保留，不会清空。旧记录保留在「方案记录」里。</p>
+      </section>
+      <section>
+        <span class="eyebrow">模型边界</span>
+        <p class="fine">模型只读你主动粘贴的说明，只提字段。调用失败时保留原文，仍可在这里手填。</p>
+        <a class="rail-link" href="/app/settings/ai">配置自己的模型 →</a>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+const sample = {{ sample|tojson }};
+document.getElementById('fill-sample')?.addEventListener('click', () => {
+  for (const [k, v] of Object.entries(sample)) {
+    const el = document.querySelector(`[name="${k}"]`);
+    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+  }
+});
+</script>
+{% endblock %}
