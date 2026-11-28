@@ -56,6 +56,15 @@ def test_missing_grain_is_not_silently_invented():
     assert any("未识别纹向" in item for item in draft["missing"])
 
 
+def test_fractional_quantity_is_not_truncated_and_stays_pending():
+    payload = _payload()
+    payload["parts"][0]["quantity"] = "2.5块"
+    draft = generate_draft("侧板 600×400mm 2.5块；搁板 800×300mm 3块。", FakeModel(payload), "fake-model")
+    assert "侧板,600,400" not in draft["fields"]["parts"]
+    assert any("数量必须是正整数" in item and "2.5" in item for item in draft["missing"])
+    assert not any(item["label"] == "板件 1" for item in draft["field_proposals"])
+
+
 def test_bad_model_schema_is_a_stable_error():
     with pytest.raises(ModelError, match="字段结构"):
         generate_draft("侧板 600×400mm 2块", FakeModel({"parts": "不是数组"}), "fake-model")

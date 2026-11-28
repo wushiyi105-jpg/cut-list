@@ -21,12 +21,20 @@
         <div><b>{{ sheet.name }}</b><span>{{ sheet.width }}×{{ sheet.height }}mm · {{ sheet.placements|length }} 件 · 利用率 {{ sheet.util }}%</span></div>
         <div><b>{{ rec.created_at[:16].replace('T',' ') }}</b><span>记录 {{ rec.id }}</span></div>
       </header>
+      <section class="print-status">
+        <div><b>全单：已排 {{ rec.result.layout.placed }} 件 · 未排 {{ rec.result.layout.unplaced }} 件{% if rec.result.layout.oversize %}（{{ rec.result.layout.oversize }} 件超板）{% endif %}</b><span>本页 {{ sheet.name }} · 已排 {{ sheet.placements|length }} 件</span></div>
+        {% if rec.result.unplaced %}
+          <ul>{% for item in rec.result.unplaced %}<li><b>{{ item.tag }}</b> {{ item.dims }} mm · {{ item.reason }}</li>{% endfor %}</ul>
+        {% else %}
+          <p>全部零件已排下，没有漏件。</p>
+        {% endif %}
+      </section>
       <div class="print-drawing">{{ sheet_svg(sheet) }}</div>
       <table class="print-parts">
-        <thead><tr><th>件号</th><th>板件</th><th>尺寸 mm</th><th>X</th><th>Y</th><th>纹向</th><th>旋转</th></tr></thead>
-        <tbody>{% for item in sheet.placements %}<tr><td>{{ item.tag }}</td><td>{{ item.part }}</td><td>{{ item.dims }}</td><td>{{ item.x }}</td><td>{{ item.y }}</td><td>{{ item.grain }}</td><td>{{ '是' if item.rotated else '否' }}</td></tr>{% endfor %}</tbody>
+        <thead><tr><th>切序</th><th>件号</th><th>板件</th><th>尺寸 mm</th><th>X</th><th>Y</th><th>纹向</th><th>旋转</th></tr></thead>
+        <tbody>{% for item in sheet.placements %}<tr><td>{{ item.cut_no }}</td><td>{{ item.tag }}</td><td>{{ item.part }}</td><td>{{ item.dims }}</td><td>{{ item.x }}</td><td>{{ item.y }}</td><td>{{ item.grain }}</td><td>{{ '是' if item.rotated else '否' }}</td></tr>{% endfor %}</tbody>
       </table>
-      <footer class="print-foot"><span>按件号和尺寸下料；相邻件保留 {{ rec.result.layout.kerf_mm }}mm 锯缝。</span><span>{{ sheet.name }} / {{ rec.result.layout.used_sheets }} 张使用中</span></footer>
+      <footer class="print-foot"><span>切序按同排从左到右、自上而下；用件号与 X/Y 对照图纸。相邻件保留 {{ rec.result.layout.kerf_mm }}mm 锯缝。</span><span>{{ sheet.name }} / {{ rec.result.layout.used_sheets }} 张使用中</span></footer>
     </section>
   {% endfor %}
 {% else %}

@@ -230,17 +230,23 @@ td{white-space:nowrap}
 .print-head{display:grid;grid-template-columns:1.2fr 1fr .8fr;border-bottom:2px solid #222;padding-bottom:3mm;gap:4mm}
 .print-head b{display:block;font-family:var(--mono);font-size:9pt}
 .print-head span{display:block;font-size:8pt;color:#444}
-.print-drawing{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:2mm 0}
-.print-drawing .sheet-svg{width:auto;height:158mm;max-width:100%;max-height:158mm}
-.print-parts{font-size:7pt;margin-top:2mm}
-.print-parts th,.print-parts td{padding:1.2mm 2mm}
+.print-status{margin:2mm 0 1mm;padding:2mm 3mm;border:1.2pt solid #a84322;background:#fff8f2}
+.print-status>div{display:flex;justify-content:space-between;gap:4mm;align-items:baseline}
+.print-status b{font-size:9pt}
+.print-status span{font-size:8pt;color:#444}
+.print-status ul{margin:1mm 0 0;padding-left:5mm;font-size:8pt}
+.print-status p{margin:1mm 0 0;font-size:8pt}
+.print-drawing{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:1mm 0}
+.print-drawing .sheet-svg{width:auto;height:138mm;max-width:100%;max-height:138mm}
+.print-parts{font-size:7pt;margin-top:1mm}
+.print-parts th,.print-parts td{padding:1mm 2mm}
 .print-foot{display:flex;justify-content:space-between;border-top:1px solid #222;padding-top:2mm;font-size:8pt}
 @media print{
   @page{size:A3 landscape;margin:6mm}
   body{background:#fff}
   .print-toolbar{display:none}
   .print-sheet{width:auto;min-height:0;margin:0;padding:0;border:0;break-after:page}
-  .print-drawing .sheet-svg{height:158mm;max-height:158mm;min-width:0}
+  .print-drawing .sheet-svg{height:138mm;max-height:138mm;min-width:0}
 }
 @media screen{.print-sheet{zoom:.72}}
 @media(max-width:1000px){

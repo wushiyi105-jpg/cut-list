@@ -10,15 +10,12 @@
 <rect x="1293" y="90" width="800" height="300" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
 <text x="1301" y="124" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P4-01</text>
 <text x="1301" y="156" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">800×300</text>
+<rect x="2096" y="90" width="300" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
+<text x="2104" y="124" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P2-01</text>
+<text x="2104" y="156" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">300×400</text>
 <rect x="90" y="593" width="800" height="300" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
 <text x="98" y="627" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P4-02</text>
 <text x="98" y="659" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">800×300</text>
-<rect x="90" y="896" width="600" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
-<text x="98" y="930" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P1-01</text>
-<text x="98" y="962" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">600×400</text>
-<rect x="693" y="896" width="600" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
-<text x="701" y="930" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P1-02</text>
-<text x="701" y="962" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">600×400</text>
 <rect x="893" y="593" width="450" height="300" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
 <text x="901" y="627" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P6-01</text>
 <text x="901" y="659" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">450×300</text>
@@ -28,9 +25,12 @@
 <rect x="1799" y="593" width="450" height="300" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
 <text x="1807" y="627" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P6-03</text>
 <text x="1807" y="659" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">450×300</text>
-<rect x="2096" y="90" width="300" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
-<text x="2104" y="124" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P2-01</text>
-<text x="2104" y="156" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">300×400</text>
+<rect x="90" y="896" width="600" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
+<text x="98" y="930" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P1-01</text>
+<text x="98" y="962" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">600×400</text>
+<rect x="693" y="896" width="600" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
+<text x="701" y="930" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P1-02</text>
+<text x="701" y="962" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">600×400</text>
 <rect x="1296" y="896" width="300" height="400" fill="#d9c6a3" stroke="#6e5b40" stroke-width="2"/>
 <text x="1304" y="930" font-family="Cascadia Mono,monospace" font-size="30" fill="#322a1f">P2-02</text>
 <text x="1304" y="962" font-family="Cascadia Mono,monospace" font-size="24" fill="#675b49">300×400</text>

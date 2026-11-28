@@ -144,12 +144,23 @@ def record_detail(request: Request, record_id: str):
     return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
 
 
+def _fill_cut_numbers(result: dict[str, Any]) -> None:
+    """旧记录没存切序时，按图纸同样规则补算：同排从左到右、自上而下。"""
+    for sheet in result.get("sheets") or []:
+        placements = sheet.get("placements") or []
+        ordered = sorted(placements, key=lambda item: (item.get("y", 0), item.get("x", 0), item.get("tag", "")))
+        for sequence, item in enumerate(ordered, start=1):
+            item["cut_no"] = sequence
+        placements[:] = ordered
+
+
 @app.get("/app/records/{record_id}/print", response_class=HTMLResponse)
 @app.get("/app/plans/{record_id}/print", response_class=HTMLResponse)
 def print_sheet(request: Request, record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
+    _fill_cut_numbers(rec["result"])
     return TEMPLATES.TemplateResponse(request, "print.html", {"rec": rec})
 
 

@@ -64,10 +64,11 @@ def _quantity(value: Any, label: str) -> int:
     import re
 
     text = str(value or "").strip()
-    matched = re.search(r"\d+", text)
+    # 只接受完整的正整数（可带块/件等单位），不能把 2.5 截成 2，也不能把 2件3块 当成 2。
+    matched = re.fullmatch(r"([0-9]+)\s*(?:块|件|张|个|片|pcs?|ea)?", text, re.IGNORECASE)
     if not matched:
-        raise DomainError(f"{label}未识别数量")
-    return parse_qty(matched.group(0), label)
+        raise DomainError(f"{label}数量必须是正整数：{text or '空'}（小数或非数字先标待确认）")
+    return parse_qty(matched.group(1), label)
 
 
 def generate_draft(text: str, client: ModelClient, model_label: str = "") -> dict[str, Any]:

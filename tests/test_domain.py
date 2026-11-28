@@ -12,10 +12,23 @@ def test_sample_has_expected_layout_and_real_artifact():
     assert layout["oversize"] == 1
     assert layout["used_sheets"] == 1
     assert result["sheets"][0]["util"] == 82.1
+    assert [item["cut_no"] for item in result["sheets"][0]["placements"]] == list(range(1, 13))
     assert result["sections"][0]["rows"]
     header, *rows = result["artifact"]["content"].strip().splitlines()
     assert header == "sheet,part,tag,width_mm,height_mm,x,y,rotated,grain"
     assert any("P5-01" in line and "2600" in line for line in rows)
+
+
+def test_same_name_rows_get_unique_global_tags():
+    result = run({
+        "parts": "part,w,h,qty,grain\n同名牌,600,400,2,N\n同名牌,500,300,2,N",
+        "stock": "sheet,w,h,qty\nS1,2440,1220,1",
+        "kerf": "3",
+    })
+    tags = [item["tag"] for item in result["sheets"][0]["placements"]]
+    assert len(tags) == 4
+    assert len(set(tags)) == 4
+    assert sorted(tags) == ["同名牌-01", "同名牌-02", "同名牌-03", "同名牌-04"]
 
 
 def test_shelf_next_row_starts_after_tallest_piece():

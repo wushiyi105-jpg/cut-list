@@ -229,9 +229,11 @@ def run(fields: dict[str, Any]) -> dict[str, Any]:
             sheets.append(SheetBin(f"{stock.name}-{index + 1}", stock.width_mm, stock.height_mm))
 
     instances: list[tuple[PartSpec, str]] = []
+    name_counts: dict[str, int] = {}
     for part in parts:
-        for index in range(part.qty):
-            instances.append((part, f"{part.name}-{index + 1:02d}"))
+        for _ in range(part.qty):
+            name_counts[part.name] = name_counts.get(part.name, 0) + 1
+            instances.append((part, f"{part.name}-{name_counts[part.name]:02d}"))
     instances.sort(key=lambda pair: (-(pair[0].width_mm * pair[0].height_mm), -max(pair[0].width_mm, pair[0].height_mm),
                                      pair[0].name, pair[0].line, pair[1]))
 
@@ -251,6 +253,12 @@ def run(fields: dict[str, Any]) -> dict[str, Any]:
                 "reason": "放不下：余料不足" if fits_any else "超板：任何一张板都放不下",
                 "oversize": not fits_any,
             })
+
+    for sheet in sheets:
+        ordered = sorted(sheet.placements, key=lambda item: (item["y"], item["x"], item["tag"]))
+        for sequence, item in enumerate(ordered, start=1):
+            item["cut_no"] = sequence
+        sheet.placements = ordered
 
     issues = validate_layout(sheets, kerf)
     if issues:

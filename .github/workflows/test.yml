@@ -11,7 +11,9 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - name: pytest with JUnit
-        run: uv run pytest -q --junitxml=pytest.xml | tee pytest.log
+        run: |
+          set -o pipefail
+          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |

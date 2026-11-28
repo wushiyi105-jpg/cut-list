@@ -45,7 +45,12 @@ def test_run_detail_print_svg_exports_and_copy(client):
     assert "打印图纸" in detail.text
     assert "件号索引" in detail.text
     assert "P5-01" in detail.text
-    assert client.get(url + "/print").status_code == 200
+    printed = client.get(url + "/print")
+    assert printed.status_code == 200
+    assert "全单：已排 12 件 · 未排 1 件（1 件超板）" in printed.text
+    assert "P5-01" in printed.text and "超板" in printed.text
+    assert "切序" in printed.text
+    assert "切序按同排从左到右、自上而下" in printed.text
     assert client.get(url + "/drawing.svg").status_code == 200
     csv = client.get(url + "/export.csv")
     assert csv.status_code == 200
