@@ -35,6 +35,9 @@ jobs:
               out.write(open('pytest.xml', encoding='utf-8').read())
               out.write('\n```\n')
           PY
+      - name: JUnit log
+        if: always()
+        run: cat pytest.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
