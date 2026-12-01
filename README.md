@@ -81,7 +81,7 @@ uv run alembic upgrade head
 
 ## 许可
 
-MIT。作者署名 shiyi。
+MIT。作者：Marlys Vervaeke · 邮箱 MarlysVervaeke@outlook.com。
 
 ## 界面证据
 
