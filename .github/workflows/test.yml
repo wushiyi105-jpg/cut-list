@@ -10,10 +10,11 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run ruff check .
+      - run: uv run mypy cut_list
       - name: pytest with JUnit
         run: |
           set -o pipefail
-          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
+          uv run pytest -q --cov=cut_list --cov-report=term-missing --cov-report=xml --junitxml=pytest.xml 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |
@@ -45,4 +46,5 @@ jobs:
           path: |
             pytest.xml
             pytest.log
+            coverage.xml
       - run: uv run alembic upgrade head

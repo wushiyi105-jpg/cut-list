@@ -1,5 +1,23 @@
 # UI 证据
 
+## v0.1.3 AI 开料复核
+
+7 张真实 Edge 截图，由 `scripts/capture_review_v013.py` 通过 Playwright 驱动本机 Edge 截取；1280 / 390 均检查 `document.documentElement.scrollWidth <= clientWidth`。UI JSON 35 项布尔检查全 true。
+
+记录 `review-f17c5a9f9d` 是 0.1.3 新代码的样例实跑；截图中的保存、409、恢复都是实际 HTTP 请求，不是静态拼接。
+
+| 文件 | 视口 | 页面 |
+| --- | --- | --- |
+| `assets/shots/cut-list-v0.1.3-record-1280.png` | 1280×900 | 结果页，右上角「AI 复核这张图」 |
+| `assets/shots/cut-list-v0.1.3-consent-1280.png` | 1280×900 | 发送范围确认页，会发送 / 不会发送两栏 |
+| `assets/shots/cut-list-v0.1.3-review-1280.png` | 1280×900 | 复核结果，high、5 步轨迹、可编辑复核单 |
+| `assets/shots/cut-list-v0.1.3-review-saved-1280.png` | 1280×900 | 保存后，revision 2 |
+| `assets/shots/cut-list-v0.1.3-review-conflict-409-1280.png` | 1280×900 | 旧页面 409，保留「旧页面这次编辑不能丢」，revision 3 |
+| `assets/shots/cut-list-v0.1.3-review-recovered-1280.png` | 1280×900 | 冲突恢复后保存成功 |
+| `assets/shots/cut-list-v0.1.3-review-390.png` | 390×844 | 手机复核页，单列，无横向溢出 |
+
+## v0.1.2
+
 本仓 11 张真实浏览器截图与 1 页 A3 PDF，均由 Playwright 驱动本机 Chrome、按 CSS 视口尺寸截取。记录 `31a18cfebe6e` 是 0.1.2 新代码的样例实跑；打印 PDF 含全单未排摘要与切序。
 
 | 文件 | 视口 | 页面 |

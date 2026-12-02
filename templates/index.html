@@ -13,6 +13,7 @@
       <div class="head-actions">
         <a class="btn" href="/app/plans/new">新建排布</a>
         <a class="btn ghost" href="/app/plans/{{ latest.id }}">打开结果</a>
+        {% if latest.result.sheets %}<a class="btn ghost" href="/app/plans/{{ latest.id }}/review">AI 开料复核</a>{% endif %}
       </div>
     </section>
 

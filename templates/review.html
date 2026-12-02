@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}开料复核 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell wide">
+  <section class="result-head review-head">
+    <div>
+      <a class="backlink" href="/app/plans/{{ review.source_record_id }}">← 回到源排布</a>
+      <span class="rule">AI 开料复核 · {{ rec.created_at[:16].replace('T',' ') }}</span>
+      <h1>{{ review.title }}</h1>
+      <p class="deck">{{ review.summary }}</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/reviews/{{ rec.id }}/export.md">导出复核单 Markdown</a>
+      <a class="btn ghost" href="/app/plans/{{ review.source_record_id }}">看原图</a>
+    </div>
+  </section>
+
+  {% if notice %}<div class="notice ok"><b>已更新</b><span>{{ notice }}</span></div>{% endif %}
+  {% if error %}<div class="alert"><b>{{ error.code }}</b><span>{{ error.message }}</span>{% if conflict %}<span>当前版本：{{ revision }}</span>{% endif %}</div>{% endif %}
+
+  <div class="review-metrics metrics">
+    {% for m in review.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}
+  </div>
+
+  <div class="review-grid">
+    <main class="review-main">
+      <section class="review-card review-verdict {{ review.judgment.severity }}">
+        <div class="review-card-head">
+          <div>
+            <span class="eyebrow">判断</span>
+            <h2>{{ review.severity_label }}</h2>
+          </div>
+          <span class="review-chip {{ review.judgment.severity }}">{{ review.judgment.severity }}</span>
+        </div>
+        <p class="review-rationale">{{ review.judgment.rationale }}</p>
+        {% if review.judgment.categories %}<div class="tagline">{% for item in review.judgment.categories %}<span>{{ item }}</span>{% endfor %}</div>{% endif %}
+        {% if review.judgment.citations %}
+          <details class="review-details">
+            <summary>判断引用 · {{ review.judgment.citations|length }} 条</summary>
+            <ul class="citation-list">
+              {% for item in review.judgment.citations %}<li><code>{{ item.source }}</code><span>{{ item.label }}：{{ item.value }}</span></li>{% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+        {% if review.judgment.uncertainties %}
+          <div class="review-notes"><b>待核实</b><ul class="bullet">{% for item in review.judgment.uncertainties %}<li>{{ item }}</li>{% endfor %}</ul></div>
+        {% endif %}
+      </section>
+
+      <section class="review-card">
+        <span class="eyebrow">解释</span>
+        <h2>{{ review.explanation.summary }}</h2>
+        <ul class="review-points">{% for item in review.explanation.points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% if review.explanation.uncertainty %}<p class="fine">待核实：{{ review.explanation.uncertainty }}</p>{% endif %}
+        {% if review.explanation.citations %}
+          <details class="review-details">
+            <summary>解释引用 · {{ review.explanation.citations|length }} 条</summary>
+            <ul class="citation-list">
+              {% for item in review.explanation.citations %}<li><code>{{ item.source }}</code><span>{{ item.label }}：{{ item.value }}</span></li>{% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="review-card">
+        <div class="review-card-head">
+          <div><span class="eyebrow">工具轨迹</span><h2>{{ review.tool_trace|length }} 步 · {{ review.stop_reason }}</h2></div>
+          <span class="review-chip muted">只读</span>
+        </div>
+        <p class="fine">每一步只读取本机重算后的排布结果；不接受路径、SQL、URL 或任意板材/件号。</p>
+        <div class="trace-table">
+          <table>
+            <thead><tr><th>步</th><th>工具</th><th>参数</th><th>返回摘要</th><th>错误</th></tr></thead>
+            <tbody>
+              {% for step in review.tool_trace %}
+                <tr><td>{{ step.step }}</td><td><code>{{ step.tool }}</code></td><td><code>{{ step.args }}</code></td><td>{{ step.summary }}</td><td>{{ step.error or '' }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="review-card memo-card">
+        <div class="review-card-head">
+          <div><span class="eyebrow">可编辑复核单</span><h2>开料前复核单</h2></div>
+          <span class="review-chip muted">revision {{ revision }}</span>
+        </div>
+        <form method="post" action="/app/reviews/{{ rec.id }}/memo">
+          <input type="hidden" name="expected_revision" value="{{ revision }}">
+          <label class="field">
+            <span>标题</span>
+            <input type="text" name="memo_title" value="{{ memo.title }}" maxlength="160" required>
+          </label>
+          <label class="field">
+            <span>正文</span>
+            <textarea name="memo_body" rows="18" maxlength="6000" required>{{ memo.body }}</textarea>
+            <em class="field-hint">必须有当前排布、需要先处理、交接给下一班、边界四段。保存后 revision 加一；旧页面保存会保留输入并提示冲突。</em>
+          </label>
+          <div class="actionline">
+            <button class="btn" type="submit">保存复核单</button>
+            <a class="btn ghost" href="/app/reviews/{{ rec.id }}/export.md">导出 Markdown</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <aside class="review-rail">
+      <section class="rail-block">
+        <span class="eyebrow">这次排布</span>
+        <div class="rail-metrics">
+          <div><span>已排</span><b class="good">{{ review.counts.placed }}</b></div>
+          <div><span>未排</span><b class="{{ 'bad' if review.counts.unplaced else 'good' }}">{{ review.counts.unplaced }}</b></div>
+          <div><span>超板</span><b class="{{ 'bad' if review.counts.oversize else '' }}">{{ review.counts.oversize }}</b></div>
+          <div><span>板材</span><b>{{ review.counts.used_sheets }}/{{ review.counts.stock_sheets }}</b></div>
+        </div>
+      </section>
+      <section class="rail-block">
+        <h3>模型拿到什么</h3>
+        <p class="fine">{{ review.sent_scope.fields }}</p>
+      </section>
+      <section class="rail-block">
+        <h3>没有发送什么</h3>
+        <p class="fine">{{ review.sent_scope.excluded }}</p>
+      </section>
+      <section class="rail-block">
+        <h3>边界</h3>
+        <p class="fine">本次只验证排布规则和本机结果；实际余料、锯台精度、纹向标识、材料瑕疵和车间操作没有被验证。</p>
+      </section>
+      <section class="rail-block">
+        <a class="rail-link" href="/app/plans/{{ review.source_record_id }}">回到源排布 →</a>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}

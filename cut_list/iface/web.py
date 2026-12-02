@@ -4,6 +4,9 @@ from __future__ import annotations
 import csv
 import io
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -18,6 +21,7 @@ from pydantic import BaseModel
 from cut_list.adapters.db import init_db, store
 from cut_list.adapters.model_api import OpenAICompatibleClient
 from cut_list.app.assistant import generate_draft
+from cut_list.app.review import ReviewError, review_markdown, run_review
 from cut_list.app.service import execute
 from cut_list.domain.layout import DomainError
 from cut_list.iface.config import PRODUCT
@@ -30,9 +34,14 @@ settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
 
-app = FastAPI(title="Cut List")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    init_db()
+    yield
+
+
+app = FastAPI(title="Cut List", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
-init_db()
 
 
 class DraftRequest(BaseModel):
@@ -75,6 +84,32 @@ def _save_draft(text: str, draft: dict[str, Any]) -> str:
     }
     store.save("assistant-draft", "draft", draft["fields"], result, draft_id)
     return draft_id
+
+
+def _review_error(code: str, message: str) -> dict[str, str]:
+    return {"code": code, "message": message}
+
+
+def _review_page(
+    rec: dict[str, Any], *, memo_title: str | None = None, memo_body: str | None = None,
+    conflict: bool = False, error: dict[str, str] | None = None,
+    notice: str = "", revision: int | None = None,
+) -> dict[str, Any]:
+    review = rec["result"]
+    memo = dict(review.get("memo") or {})
+    if memo_title is not None:
+        memo["title"] = memo_title
+    if memo_body is not None:
+        memo["body"] = memo_body
+    return {
+        "rec": rec,
+        "review": review,
+        "memo": memo,
+        "revision": revision if revision is not None else int(review.get("revision", 1) or 1),
+        "conflict": conflict,
+        "error": error,
+        "notice": notice,
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -142,6 +177,114 @@ def record_detail(request: Request, record_id: str):
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
     return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
+
+
+def _review_source(record_id: str) -> dict[str, Any] | None:
+    rec = store.get(record_id)
+    if rec is None or rec["kind"] != "cut-list" or not rec["result"].get("sheets") or not rec["result"].get("layout"):
+        return None
+    return rec
+
+
+@app.get("/app/plans/{record_id}/review", response_class=HTMLResponse)
+def review_consent(request: Request, record_id: str):
+    rec = _review_source(record_id)
+    if rec is None:
+        return PlainTextResponse("这张排布不能做 AI 复核；旧版记录请先重排", status_code=404)
+    return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+        "rec": rec, "ai": settings_store.ai_view(), "error": None,
+    })
+
+
+@app.post("/app/plans/{record_id}/review")
+async def review_run(request: Request, record_id: str):
+    rec = _review_source(record_id)
+    if rec is None:
+        return PlainTextResponse("这张排布不能做 AI 复核；旧版记录请先重排", status_code=404)
+    form = await request.form()
+    if str(form.get("confirm_send") or "") != "yes":
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "ai": settings_store.ai_view(),
+            "error": _review_error("not_confirmed", "没有确认发送范围；没有向模型发请求。"),
+        }, status_code=400)
+    view = settings_store.ai_view()
+    if not view["configured"]:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "ai": view,
+            "error": _review_error("not_configured", "尚未保存完整的模型地址、模型名和 Key；排布没有变化。"),
+        }, status_code=422)
+    try:
+        config = settings_store.ai_config()
+        if config is None:
+            raise ReviewError("模型 Key 无法读取；请重新录入。")
+        review = run_review(rec, build_model_client(config), model_label=config["model"])
+    except ModelError as exc:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "ai": view, "error": _review_error(exc.code, exc.message),
+        }, status_code=422)
+    except (ReviewError, SettingsError) as exc:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "ai": view, "error": _review_error("review_error", str(exc)),
+        }, status_code=422)
+    review_id = "review-" + uuid4().hex[:10]
+    store.save("cut-list-review", "ok", {"plan_id": record_id, "consent": "yes"}, review, review_id)
+    return RedirectResponse(f"/app/reviews/{review_id}?created=1", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != "cut-list-review":
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+        rec, notice=(
+            "模型已完成复核。" if request.query_params.get("created") == "1"
+            else "复核单已保存。" if request.query_params.get("saved") == "1" else ""
+        ),
+    ))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+async def review_memo_save(request: Request, review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != "cut-list-review":
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    form = await request.form()
+    title = str(form.get("memo_title") or "").strip()
+    body = str(form.get("memo_body") or "").strip()
+    try:
+        expected = int(str(form.get("expected_revision") or "0"))
+    except ValueError:
+        expected = 0
+    if not title or not body:
+        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+            rec, memo_title=title, memo_body=body,
+            error=_review_error("empty_memo", "复核单标题和正文都不能为空。"),
+        ), status_code=400)
+    review = rec["result"]
+    current = int(review.get("revision", 1) or 1)
+    if expected != current:
+        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+            rec, memo_title=title, memo_body=body, conflict=True, revision=current,
+            error=_review_error("revision_conflict", "这个页面已过期；已保留你这次输入，并回填当前版本号。"),
+        ), status_code=409)
+    memo = dict(review.get("memo") or {})
+    memo["title"] = title
+    memo["body"] = body
+    memo["edited_at"] = datetime.now(timezone.utc).isoformat()
+    review["memo"] = memo
+    review["revision"] = current + 1
+    store.update_result(review_id, review, status="ok")
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}/export.md", response_class=PlainTextResponse)
+def review_export(review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != "cut-list-review":
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    return PlainTextResponse(review_markdown(rec["result"]), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'})
 
 
 def _fill_cut_numbers(result: dict[str, Any]) -> None:

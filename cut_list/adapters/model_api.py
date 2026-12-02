@@ -24,6 +24,12 @@ class OpenAICompatibleClient:
         self._timeout = timeout
         self._transport = transport
         self._prompt = (ROOT / "prompts" / "cut_list_extract.md").read_text("utf-8")
+        self._prompts = {
+            "plan": (ROOT / "prompts" / "cut-list_plan.md").read_text("utf-8"),
+            "judge": (ROOT / "prompts" / "cut-list_judge.md").read_text("utf-8"),
+            "explain": (ROOT / "prompts" / "cut-list_explain.md").read_text("utf-8"),
+            "generate": (ROOT / "prompts" / "cut-list_generate.md").read_text("utf-8"),
+        }
 
     def _endpoint(self) -> str:
         if self.base_url.endswith("/chat/completions"):
@@ -90,6 +96,42 @@ class OpenAICompatibleClient:
             ],
         }
         return self._json_object(self._content(self._request(payload)))
+
+    def _chat_json(self, kind: str, payload: dict[str, Any], max_tokens: int = 1600) -> dict[str, Any]:
+        body = {
+            "model": self.model,
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": self._prompts[kind]},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+        }
+        return self._json_object(self._content(self._request(body)))
+
+    def plan_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        return self._chat_json("plan", {"context": context, "history": history}, max_tokens=500)
+
+    def judge_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        return self._chat_json("judge", {"context": context, "history": history}, max_tokens=1200)
+
+    def explain_trace(
+        self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._chat_json(
+            "explain", {"context": context, "history": history, "judgment": judgment}, max_tokens=1200,
+        )
+
+    def generate_memo(
+        self, context: dict[str, Any], history: list[dict[str, Any]],
+        judgment: dict[str, Any], explanation: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._chat_json(
+            "generate",
+            {"context": context, "history": history, "judgment": judgment, "explanation": explanation},
+            max_tokens=1800,
+        )
 
     def test_connection(self) -> None:
         payload = {"model": self.model, "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1}

@@ -1,0 +1,262 @@
+{
+  "version": "v0.1.3",
+  "plan_id": "6a01b7eb2858",
+  "review_id": "review-f17c5a9f9d",
+  "screenshots": [
+    "assets\\shots\\cut-list-v0.1.3-record-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-consent-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-review-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-review-saved-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-review-conflict-409-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-review-recovered-1280.png",
+    "assets\\shots\\cut-list-v0.1.3-review-390.png"
+  ],
+  "checks": [
+    {
+      "name": "结果页有 AI 复核入口",
+      "ok": true,
+      "detail": "http://127.0.0.1:8000/app/plans/6a01b7eb2858"
+    },
+    {
+      "name": "结果页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "结果页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-record-1280.png",
+        "width": 1280,
+        "height": 1796,
+        "bytes": 127431
+      }
+    },
+    {
+      "name": "确认页含会发送",
+      "ok": true,
+      "detail": "http://127.0.0.1:8000/app/plans/6a01b7eb2858/review"
+    },
+    {
+      "name": "确认页含不会发送",
+      "ok": true,
+      "detail": "http://127.0.0.1:8000/app/plans/6a01b7eb2858/review"
+    },
+    {
+      "name": "确认页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "确认页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-consent-1280.png",
+        "width": 1280,
+        "height": 983,
+        "bytes": 87266
+      }
+    },
+    {
+      "name": "已生成新的复核记录",
+      "ok": true,
+      "detail": "review-f17c5a9f9d"
+    },
+    {
+      "name": "复核页 5 步轨迹",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "复核页高风险判断",
+      "ok": true,
+      "detail": "HIGH"
+    },
+    {
+      "name": "复核页含不可直接开料",
+      "ok": true,
+      "detail": "判断\n不可直接开料\nHIGH\n\n本机重算：12 件已排，1 件未排（1 件超板），不能直接开料。\n\n未排件\n超板\n判断引用 · 3 条\n待核实\n实际余料和锯台精度未验证。\n当前有 1 件未排，其中 1 件超板，不能当作可直接开料。\n只依据本机这次排布结果和领域层校验；不验证实际板材余料、锯台精度、纹向标识、材料瑕疵或车间操作。"
+    },
+    {
+      "name": "复核页含 P5-01",
+      "ok": true,
+      "detail": "P5-01"
+    },
+    {
+      "name": "复核页有可编辑正文",
+      "ok": true,
+      "detail": "textarea[name=memo_body]"
+    },
+    {
+      "name": "复核页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "复核页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-review-1280.png",
+        "width": 1280,
+        "height": 2285,
+        "bytes": 193591
+      }
+    },
+    {
+      "name": "首次保存返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "保存后提示",
+      "ok": true,
+      "detail": "http://127.0.0.1:8000/app/reviews/review-f17c5a9f9d?saved=1"
+    },
+    {
+      "name": "保存后标题保留",
+      "ok": true,
+      "detail": "交接版开料复核单"
+    },
+    {
+      "name": "保存后 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "保存后 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-review-saved-1280.png",
+        "width": 1280,
+        "height": 2285,
+        "bytes": 195204
+      }
+    },
+    {
+      "name": "后台更新返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "旧页面保存返回 409",
+      "ok": true,
+      "detail": 409
+    },
+    {
+      "name": "409 保留旧页面标题",
+      "ok": true,
+      "detail": "旧页面这次编辑不能丢"
+    },
+    {
+      "name": "409 回填当前 revision",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "409 冲突 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "409 冲突 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-review-conflict-409-1280.png",
+        "width": 1280,
+        "height": 2285,
+        "bytes": 198066
+      }
+    },
+    {
+      "name": "恢复后保存返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "恢复后标题保留",
+      "ok": true,
+      "detail": "冲突恢复后的复核单"
+    },
+    {
+      "name": "恢复后 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "恢复后 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-review-recovered-1280.png",
+        "width": 1280,
+        "height": 2285,
+        "bytes": 176894
+      }
+    },
+    {
+      "name": "Markdown 含正文",
+      "ok": true,
+      "detail": "aaccef9c6d1743d539f7228e9b9f5856fb7a1476388296ba1bab967b94ecf00d"
+    },
+    {
+      "name": "手机 390 可见高风险",
+      "ok": true,
+      "detail": "high"
+    },
+    {
+      "name": "手机 390 可见正文",
+      "ok": true,
+      "detail": "textarea"
+    },
+    {
+      "name": "复核页 390 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "name": "复核页 390 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\cut-list-v0.1.3-review-390.png",
+        "width": 390,
+        "height": 3356,
+        "bytes": 145211
+      }
+    }
+  ],
+  "all_true": true
+}

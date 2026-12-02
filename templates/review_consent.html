@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}AI 开料复核确认 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="page-head">
+    <div>
+      <a class="backlink" href="/app/plans/{{ rec.id }}">← 回到排布结果</a>
+      <span class="rule">AI 复核 · 发送前确认</span>
+      <h1>先确认，再把这张图交给模型。</h1>
+      <p class="deck">模型只做交班前复核：判断有没有未排件、超板件、利用率异常，解释原因，生成可编辑的开料复核单。排布、锯缝、纹向和坐标由本机规则重算，模型不能改。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/plans/{{ rec.id }}">不改，返回</a>
+    </div>
+  </section>
+
+  <div class="metrics result-metrics">
+    {% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}
+  </div>
+
+  {% if error %}<div class="alert"><b>{{ error.code }}</b><span>{{ error.message }}</span><a href="/app/settings/ai">模型设置</a></div>{% endif %}
+  {% if not ai.configured %}<div class="alert quiet"><b>模型还没接通</b><span>这里不会用本地关键词假装复核。先在模型设置填 API 地址、模型名和 Key，或返回排布页。</span><a href="/app/settings/ai">去配置</a></div>{% endif %}
+
+  <div class="consent-grid">
+    <section class="pad consent-card">
+      <span class="eyebrow">这份排布</span>
+      <h2>{{ rec.result.title }}</h2>
+      <p class="deck">{{ rec.result.summary }}</p>
+      <dl class="consent-facts">
+        <div><dt>源排布</dt><dd>{{ rec.id }}</dd></div>
+        <div><dt>板材</dt><dd>{{ rec.result.sheets|length }} 张有排布</dd></div>
+        <div><dt>未排件</dt><dd>{{ rec.result.unplaced|length }} 件</dd></div>
+        <div><dt>锯缝</dt><dd>{{ rec.result.layout.kerf_mm }} mm</dd></div>
+      </dl>
+    </section>
+
+    <section class="pad consent-card">
+      <span class="eyebrow">会发送 / 不会发送</span>
+      <div class="scope-pair">
+        <div class="scope-yes">
+          <h3>会发送</h3>
+          <ul class="bullet">
+            <li>排布摘要、已排/未排件数、超板件数</li>
+            <li>板材名、尺寸、利用率和逐件坐标</li>
+            <li>件号、板件名、成品尺寸、纹向</li>
+            <li>未排原因、领域层校验、工具返回</li>
+          </ul>
+        </div>
+        <div class="scope-no">
+          <h3>不会发送</h3>
+          <ul class="bullet">
+            <li>模型 Base URL、模型名、Key</li>
+            <li>设置文件、服务器路径</li>
+            <li>数据库里的其他排布记录</li>
+            <li>原始表单对象和内部字段</li>
+          </ul>
+        </div>
+      </div>
+      <form method="post" action="/app/plans/{{ rec.id }}/review" class="consent-form">
+        <label class="checkline">
+          <input type="checkbox" name="confirm_send" value="yes" required>
+          <span>我确认把上面列出的排布信息发送给我配置的模型。</span>
+        </label>
+        <div class="actionline">
+          <button class="btn ai" type="submit" {{ 'disabled' if not ai.configured else '' }}>开始复核</button>
+          <a class="btn ghost" href="/app/plans/{{ rec.id }}">取消</a>
+        </div>
+        <p class="fine">复核只读，不会自动改排布、不会写回源台单。费用结算在你的模型账号。</p>
+      </form>
+    </section>
+  </div>
+</main>
+{% endblock %}

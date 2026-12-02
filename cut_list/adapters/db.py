@@ -51,6 +51,20 @@ class SqlStore:
             return {"id": row.id, "kind": row.kind, "status": row.status, "fields": row.fields,
                     "result": row.result, "created_at": row.created_at.isoformat()}
 
+    def update_result(
+        self, record_id: str, result: dict[str, Any], status: str | None = None,
+    ) -> bool:
+        """只更新复核记录的结果与状态，不碰源排布记录。"""
+        with SessionLocal.begin() as db:
+            row = db.get(Record, record_id)
+            if row is None:
+                return False
+            row.result = result
+            if status is not None:
+                row.status = status
+            row.updated_at = datetime.now(timezone.utc)
+            return True
+
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
         with SessionLocal() as db:
             rows = db.scalars(select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(limit)).all()

@@ -1,0 +1,115 @@
+{
+  "version": "v0.1.3",
+  "generated_at": "2026-12-02T03:26:20.347109+00:00",
+  "cases": [
+    {
+      "name": "partial-oversize",
+      "record_id": "fcd1c2b5ad66",
+      "counts": {
+        "placed": 12,
+        "unplaced": 1,
+        "oversize": 1,
+        "used_sheets": 1,
+        "stock_sheets": 3,
+        "checks": 4,
+        "sheets": 1
+      },
+      "layout": {
+        "kerf_mm": 3,
+        "utilization": 82.1,
+        "waste_area_mm2": 531800,
+        "part_area_mm2": 2445000
+      },
+      "stop_reason": "finished",
+      "severity": "high",
+      "severity_label": "不可直接开料",
+      "tool_trace": [
+        {
+          "step": 1,
+          "tool": "plan_context",
+          "args": {},
+          "summary": "12 件已排，1 件未排（1 件超板）；使用 1/3 张板，利用率 82.1%。",
+          "error": ""
+        },
+        {
+          "step": 2,
+          "tool": "unplaced_parts",
+          "args": {},
+          "summary": "1 件未排，其中 1 件超板；先看 P5-01",
+          "error": ""
+        },
+        {
+          "step": 3,
+          "tool": "part_context",
+          "args": {
+            "tag": "P5-01"
+          },
+          "summary": "P5-01 P5 2600×600mm 未排：超板：任何一张板都放不下。",
+          "error": ""
+        },
+        {
+          "step": 4,
+          "tool": "cut_basis",
+          "args": {},
+          "summary": "1 件未排，1 件超板；当前不能直接出图。",
+          "error": ""
+        },
+        {
+          "step": 5,
+          "tool": "finish",
+          "args": {},
+          "summary": "资料足够",
+          "error": ""
+        }
+      ],
+      "memo_title": "开料复核单",
+      "memo_has_pending": true,
+      "memo_has_four_sections": true,
+      "memo_sha256": "07ed0827915f2876ac02e734d422a44b98292f473dd55f25fea02b955e225806",
+      "memo_body": "## 当前排布\n12 件已排，1 件未排（1 件超板）；使用 1/3 张板，利用率 82.1%，锯缝 3mm。\n\n## 需要先处理\nP5-01 超板，待处理。\n\n## 交接给下一班\n图纸和未排清单一起交接。\n\n## 边界\n实际余料和锯台精度未验证。"
+    },
+    {
+      "name": "all-placed",
+      "record_id": "e4e61cb1bad1",
+      "counts": {
+        "placed": 4,
+        "unplaced": 0,
+        "oversize": 0,
+        "used_sheets": 1,
+        "stock_sheets": 1,
+        "checks": 4,
+        "sheets": 1
+      },
+      "layout": {
+        "kerf_mm": 3,
+        "utilization": 32.2,
+        "waste_area_mm2": 2016800,
+        "part_area_mm2": 960000
+      },
+      "stop_reason": "finished",
+      "severity": "medium",
+      "severity_label": "先核对",
+      "tool_trace": [
+        {
+          "step": 1,
+          "tool": "plan_context",
+          "args": {},
+          "summary": "4 件已排，0 件未排（0 件超板）；使用 1/1 张板，利用率 32.2%。",
+          "error": ""
+        },
+        {
+          "step": 2,
+          "tool": "finish",
+          "args": {},
+          "summary": "全部排下，摘要已足够",
+          "error": ""
+        }
+      ],
+      "memo_title": "开料复核单",
+      "memo_has_pending": false,
+      "memo_has_four_sections": true,
+      "memo_sha256": "218fce15d1b2c56f87c16346f4f5998cc336d857284262962e198d37939a2fc4",
+      "memo_body": "## 当前排布\n4 件已排，0 件未排（0 件超板）；使用 1/1 张板，利用率 32.2%，锯缝 3mm。\n\n## 需要先处理\n核对纹向和锯缝。\n\n## 交接给下一班\n图纸和 CSV 一起交接。\n\n## 边界\n实际余料和锯台精度未验证。"
+    }
+  ]
+}

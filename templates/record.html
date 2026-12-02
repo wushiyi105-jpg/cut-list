@@ -11,6 +11,7 @@
       <p class="deck">{{ rec.result.summary }}</p>
     </div>
     <div class="head-actions">
+      {% if rec.result.sheets %}<a class="btn ai" href="/app/plans/{{ rec.id }}/review">AI 复核这张图</a>{% endif %}
       {% if rec.result.sheets %}<a class="btn" href="/app/records/{{ rec.id }}/print" target="_blank" rel="noopener">打印图纸</a>{% endif %}
       <a class="btn ghost" href="/app/plans/new?copy={{ rec.id }}">复制参数再排</a>
     </div>

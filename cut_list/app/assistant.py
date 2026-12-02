@@ -109,14 +109,14 @@ def generate_draft(text: str, client: ModelClient, model_label: str = "") -> dic
             "status": "待确认", "source": source or "模型输出",
         })
 
-    for index, candidate in enumerate(extraction.stock, start=1):
-        name = _clean_text(candidate.name, 24)
+    for index, stock_candidate in enumerate(extraction.stock, start=1):
+        name = _clean_text(stock_candidate.name, 24)
         try:
             if not name:
                 raise DomainError("未识别板材名")
-            width = parse_mm(candidate.width_mm, "mm", f"板材 {index} 宽")
-            height = parse_mm(candidate.height_mm, "mm", f"板材 {index} 高")
-            quantity = _quantity(candidate.quantity, f"板材 {index} ")
+            width = parse_mm(stock_candidate.width_mm, "mm", f"板材 {index} 宽")
+            height = parse_mm(stock_candidate.height_mm, "mm", f"板材 {index} 高")
+            quantity = _quantity(stock_candidate.quantity, f"板材 {index} ")
         except DomainError as exc:
             missing.append(str(exc))
             continue
