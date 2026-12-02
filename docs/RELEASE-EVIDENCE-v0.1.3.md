@@ -4,7 +4,7 @@
 
 - 版本：`0.1.3`
 - 标签：`v0.1.3`（annotated tag）
-- tag object：`24a1536b25673589b307a08234f8d0159c8fc5eb`
+- tag object：`721962010b1a1ab1c61030b56e0eb54ea4bd3c71`
 - 目标提交：`f1898c5efc802dfc727b63f6d56f9b278264d198`
 - Release：https://github.com/wushiyi105-jpg/cut-list/releases/tag/v0.1.3
 - 发布时间：`2026-12-02T03:39:25Z`
@@ -47,10 +47,10 @@
 
 | 资产 | 大小 | SHA-256 |
 | --- | --- | --- |
-| `cut-list-v0.1.3-evidence.zip` | 1,089,054 bytes | `3fadf23997d0c7361fa4c162ab6e45b75c9f1e00915f167c3c30a2988d08b51f` |
+| `cut-list-v0.1.3-evidence.zip` | 1,089,053 bytes | `f9ad1b825c26ee81fb89128b3cb55ed634235dac6c449da381f9ad8b657233ab` |
 | `cut-list-v0.1.3-evidence.zip.sha256` | 96 bytes | — |
 
-下载后重新计算 SHA-256 与本地包一致。证据包内含 `release-metadata.json`、7 张截图、本地/CI 测试与覆盖率、ruff/mypy/uv/Alembic 日志、UI JSON、分支 JSON、Markdown 样张和文档。
+下载后重新计算 SHA-256 与本地包一致。证据包共 32 个文件，31 条清单条目路径、字节和 SHA-256 全部校验通过；内含 `release-metadata.json`、7 张截图、本地/CI 测试与覆盖率、ruff/mypy/uv/Alembic 日志、UI JSON、分支 JSON、Markdown 样张和文档。
 
 - 证据包：https://github.com/wushiyi105-jpg/cut-list/releases/download/v0.1.3/cut-list-v0.1.3-evidence.zip
 - 校验文件：https://github.com/wushiyi105-jpg/cut-list/releases/download/v0.1.3/cut-list-v0.1.3-evidence.zip.sha256
