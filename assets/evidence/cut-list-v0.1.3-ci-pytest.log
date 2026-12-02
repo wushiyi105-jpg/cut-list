@@ -1,0 +1,36 @@
+...........................                                              [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/runner/work/cut-list/cut-list/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+------ generated xml file: /home/runner/work/cut-list/cut-list/pytest.xml ------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                               Stmts   Miss  Cover   Missing
+----------------------------------------------------------------
+cut_list/__init__.py                   0      0   100%
+cut_list/__main__.py                  28     28     0%   2-40
+cut_list/adapters/__init__.py          0      0   100%
+cut_list/adapters/db.py               57      4    93%   37, 50, 61, 79
+cut_list/adapters/model_api.py        86     62    28%   19-27, 35-37, 40-57, 61-67, 71-81, 84-98, 101-111, 114, 117, 122, 130, 137-138
+cut_list/app/__init__.py               0      0   100%
+cut_list/app/assistant.py            110     11    90%   55-56, 94, 116, 120-122, 135-139
+cut_list/app/review.py               398     84    79%   78, 81-84, 118, 145, 164-165, 258, 261, 264, 278, 281, 285, 313, 334, 336, 338, 340, 351, 356, 358, 369-373, 375-384, 392-393, 395, 402, 404, 407-413, 417-418, 421, 423, 435, 456-458, 466-467, 497-498, 509, 522, 525, 549-551, 573, 575, 578, 587-588, 592, 620-622, 636-641, 644-650
+cut_list/app/service.py                9      0   100%
+cut_list/domain/__init__.py            0      0   100%
+cut_list/domain/_base.py              26     10    62%   14-23
+cut_list/domain/layout.py            239     19    92%   23, 31, 34-35, 38, 45, 48, 59, 67, 72, 76, 168, 192-193, 195, 201, 216, 218, 265
+cut_list/domain/reconcile.py           3      3     0%   2-6
+cut_list/iface/__init__.py             0      0   100%
+cut_list/iface/config.py               2      0   100%
+cut_list/iface/settings_store.py     131     17    87%   34, 36, 43-44, 47-48, 57-58, 65-66, 68, 78-79, 104-107
+cut_list/iface/web.py                356     67    81%   39-40, 52-53, 63, 67, 71-72, 124, 144-145, 170, 178, 185, 193, 203, 212, 219, 225-226, 238, 251, 257-258, 260, 285, 305, 315, 318, 328, 338, 341-346, 366, 372, 382, 401-409, 416-419, 439-440, 462-464, 466-467, 470-475, 495
+cut_list/ports/__init__.py             0      0   100%
+cut_list/ports/model_client.py        15      0   100%
+cut_list/ports/store.py                3      3     0%   2-7
+----------------------------------------------------------------
+TOTAL                               1463    308    79%
+Coverage XML written to file coverage.xml
