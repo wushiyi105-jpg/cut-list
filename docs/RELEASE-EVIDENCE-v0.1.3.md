@@ -10,7 +10,7 @@
 - 发布时间：`2026-12-02T03:39:25Z`
 - Release ID：`465781942`
 - 发布证据提交：`46703cffefc1d6a071a7c9036106b56b0c59e6b7`
-- 最终文档提交：`deb2093ff093cad7f5d5e590dd9cfe90239cb4a0`
+- 发布后文档提交：`deb2093ff093cad7f5d5e590dd9cfe90239cb4a0`
 
 ## CI
 
@@ -19,7 +19,7 @@
 | `master` push | `46803838998` | `143196744606` | success | https://github.com/wushiyi105-jpg/cut-list/actions/runs/46803838998 |
 | `v0.1.3` tag push | `46804053508` | `143197477075` | success | https://github.com/wushiyi105-jpg/cut-list/actions/runs/46804053508 |
 | 发布证据文档 `46703cf` | `46804619263` | `143199393218` | success | https://github.com/wushiyi105-jpg/cut-list/actions/runs/46804619263 |
-| 最终文档 `deb2093` | `46805332192` | `143201805346` | success | https://github.com/wushiyi105-jpg/cut-list/actions/runs/46805332192 |
+| 发布后文档 `deb2093` | `46805332192` | `143201805346` | success | https://github.com/wushiyi105-jpg/cut-list/actions/runs/46805332192 |
 
 上述 CI 均通过：`uv sync --locked`、`ruff`、`mypy`、pytest、JUnit 统计、coverage 上传、`alembic upgrade head`。
 
