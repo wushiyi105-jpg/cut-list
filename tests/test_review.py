@@ -41,7 +41,9 @@ class ReviewModel:
             "uncertainties": [],
         }
 
-    def explain_trace(self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any]) -> dict[str, Any]:
+    def explain_trace(
+        self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any]
+    ) -> dict[str, Any]:
         return {
             "summary": "这张图不能直接开料，先处理超板件。",
             "points": ["超板件换板或改尺寸后必须重新排布。", "利用率只代表本次排布。"],
@@ -49,7 +51,13 @@ class ReviewModel:
             "uncertainty": "",
         }
 
-    def generate_memo(self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any], explanation: dict[str, Any]) -> dict[str, Any]:
+    def generate_memo(
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
+        explanation: dict[str, Any],
+    ) -> dict[str, Any]:
         return {
             "title": "开料复核单 · 超板件待处理",
             "body": "## 当前排布\n12 件已排，1 件未排。\n\n## 需要先处理\nP5-01 超板，待处理。",
@@ -66,12 +74,20 @@ class CleanModel(ReviewModel):
 
     def judge_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
         return {
-            "severity": "low", "categories": ["全部排下"],
-            "rationale": "全部件已排下，可以出图前核对。", "citations": [{"source": "summary"}],
+            "severity": "low",
+            "categories": ["全部排下"],
+            "rationale": "全部件已排下，可以出图前核对。",
+            "citations": [{"source": "summary"}],
             "uncertainties": [],
         }
 
-    def generate_memo(self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any], explanation: dict[str, Any]) -> dict[str, Any]:
+    def generate_memo(
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
+        explanation: dict[str, Any],
+    ) -> dict[str, Any]:
         return {
             "title": "开料复核单 · 全部排下",
             "body": "## 当前排布\n全部件已排下。\n\n## 需要先处理\n没有未排件，核对纹向和锯缝。",
@@ -87,8 +103,13 @@ def test_context_recomputes_and_tools_only_read_current_plan():
     rec = _record()
     context = build_context(rec)
     assert context["counts"] == {
-        "placed": 12, "unplaced": 1, "oversize": 1, "used_sheets": 1,
-        "stock_sheets": 3, "checks": 4, "sheets": 1,
+        "placed": 12,
+        "unplaced": 1,
+        "oversize": 1,
+        "used_sheets": 1,
+        "stock_sheets": 3,
+        "checks": 4,
+        "sheets": 1,
     }
     assert context["layout"]["utilization"] == 82.1
     assert execute_tool("part_context", {"tag": "P5-01"}, context)["status"] == "unplaced"
@@ -134,9 +155,14 @@ def test_clean_plan_two_step_branch():
 
 
 def test_review_page_consent_save_conflict_and_export(client, monkeypatch):
-    client.post("/app/settings/ai", data={
-        "base_url": "https://example.com/v1", "model": "fake-model", "api_key": "sk-test-secret-1234",
-    })
+    client.post(
+        "/app/settings/ai",
+        data={
+            "base_url": "https://example.com/v1",
+            "model": "fake-model",
+            "api_key": "sk-test-secret-1234",
+        },
+    )
     monkeypatch.setattr("cut_list.iface.web.build_model_client", lambda config: ReviewModel())
     created = client.post("/app/run", data={**PRODUCT["sample"], "source": "test"}, follow_redirects=False)
     plan_id = created.headers["location"].rsplit("/", 1)[-1]
@@ -160,25 +186,40 @@ def test_review_page_consent_save_conflict_and_export(client, monkeypatch):
     assert "开料复核单" in page.text
     review_id = review_url.split("?")[0].rsplit("/", 1)[-1]
 
-    saved = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_title": "交接版复核单", "memo_body": "## 当前排布\n12 件已排，1 件未排。",
-        "expected_revision": "1",
-    }, follow_redirects=False)
+    saved = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_title": "交接版复核单",
+            "memo_body": "## 当前排布\n12 件已排，1 件未排。",
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert saved.status_code == 303
     assert "复核单已保存" in client.get(saved.headers["location"]).text
 
-    conflict = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_title": "旧页面这次编辑不能丢", "memo_body": "## 当前排布\n旧页面正文。",
-        "expected_revision": "1",
-    }, follow_redirects=False)
+    conflict = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_title": "旧页面这次编辑不能丢",
+            "memo_body": "## 当前排布\n旧页面正文。",
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert conflict.status_code == 409
     assert "旧页面这次编辑不能丢" in conflict.text
     assert "revision_conflict" in conflict.text
 
-    recovered = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_title": "恢复后的复核单", "memo_body": "## 当前排布\n12 件已排，1 件未排。",
-        "expected_revision": "2",
-    }, follow_redirects=False)
+    recovered = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_title": "恢复后的复核单",
+            "memo_body": "## 当前排布\n12 件已排，1 件未排。",
+            "expected_revision": "2",
+        },
+        follow_redirects=False,
+    )
     assert recovered.status_code == 303
 
     exported = client.get(f"/app/reviews/{review_id}/export.md")
@@ -189,9 +230,14 @@ def test_review_page_consent_save_conflict_and_export(client, monkeypatch):
 
 
 def test_review_model_failure_does_not_save_review(client, monkeypatch):
-    client.post("/app/settings/ai", data={
-        "base_url": "https://example.com/v1", "model": "fake-model", "api_key": "sk-test-secret-1234",
-    })
+    client.post(
+        "/app/settings/ai",
+        data={
+            "base_url": "https://example.com/v1",
+            "model": "fake-model",
+            "api_key": "sk-test-secret-1234",
+        },
+    )
     created = client.post("/app/run", data={**PRODUCT["sample"], "source": "test"}, follow_redirects=False)
     plan_id = created.headers["location"].rsplit("/", 1)[-1]
 
@@ -204,3 +250,65 @@ def test_review_model_failure_does_not_save_review(client, monkeypatch):
     assert response.status_code == 200
     assert "Key 被模型服务拒绝" in response.text
     assert "复核已暂停" in response.text
+
+
+class FeedbackModel(ReviewModel):
+    """同一张排布里按上一步工具的真实返回或错误改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "plan_context":
+            return {"action": "unplaced_parts", "args": {}, "reason": "先读未排件"}
+        if last["tool"] == "unplaced_parts":
+            if last.get("error"):
+                return {"action": "cut_basis", "args": {}, "reason": "未排件读取失败，改看开料依据"}
+            count = int(last.get("result", {}).get("count", 0))
+            if count > 0:
+                return {
+                    "action": "part_context",
+                    "args": {"tag": last["result"]["primary_tag"]},
+                    "reason": "读到未排件，核对第一件",
+                }
+            return {"action": "cut_basis", "args": {}, "reason": "工具返回无未排件，改看开料依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import cut_list.app.review as review_mod
+
+    record = _record()
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "unplaced_parts":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("未排件暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "unplaced": [],
+                    "count": 0,
+                    "oversize": 0,
+                    "primary_tag": "",
+                    "summary": "没有未排件。",
+                    "limits": "",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(record, model, "test-model")
+    assert dirty["tool_trace"][1]["tool"] == "unplaced_parts"
+    assert dirty["tool_trace"][2]["tool"] == "part_context"
+    assert dirty["tool_trace"][2]["args"]["tag"] == dirty["tool_trace"][1]["result"]["primary_tag"]
+
+    mode["value"] = "clean"
+    clean = run_review(record, model, "test-model")
+    assert clean["tool_trace"][1]["result"]["count"] == 0
+    assert clean["tool_trace"][2]["tool"] == "cut_basis"
+
+    mode["value"] = "error"
+    failed = run_review(record, model, "test-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "cut_basis"
