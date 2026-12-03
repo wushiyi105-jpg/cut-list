@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import JSON, DateTime, String, create_engine, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,7 +79,7 @@ class SqlStore:
                     row.status = status
                 row.updated_at = datetime.now(timezone.utc)
                 return True
-            changed = db.execute(
+            changed = cast(CursorResult[Any], db.execute(
                 update(Record)
                 .where(
                     Record.id == record_id,
@@ -86,7 +87,7 @@ class SqlStore:
                     Record.result["revision"].as_integer() == expected_revision,
                 )
                 .values(result=result, status=status or "ok", updated_at=datetime.now(timezone.utc))
-            )
+            ))
             return changed.rowcount == 1
 
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
