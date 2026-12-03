@@ -25,7 +25,7 @@
   </div>
 </header>
 {% block body %}{% endblock %}
-<footer class="foot"><span>{{ p.name }} · v0.1.4</span><span>{{ '单机交付 · 数据留在本机' if p.scope == 'local' else '在线交付' }}</span><a href="/help#project-author">作者 小米</a></footer>
+<footer class="foot"><span>{{ p.name }} · v{{ p.version }}</span><span>{{ '单机交付 · 数据留在本机' if p.scope == 'local' else '在线交付' }}</span><a href="/help#project-author">作者 小米</a></footer>
 <script src="/static/app.js"></script>
 {% block scripts %}{% endblock %}
 </body>
