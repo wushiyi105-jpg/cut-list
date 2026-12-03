@@ -36,6 +36,7 @@
 
     <section class="pad consent-card">
       <span class="eyebrow">会发送 / 不会发送</span>
+      <p class="muted">本次请求目的地：<code>{{ ai.base_url or '未配置' }}</code> · 模型：<code>{{ ai.model or '未配置' }}</code>。只有勾选并提交后才会发出请求。</p>
       <div class="scope-pair">
         <div class="scope-yes">
           <h3>会发送</h3>

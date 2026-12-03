@@ -201,6 +201,6 @@ def test_review_model_failure_does_not_save_review(client, monkeypatch):
 
     monkeypatch.setattr("cut_list.iface.web.build_model_client", lambda config: FailModel())
     response = client.post(f"/app/plans/{plan_id}/review", data={"confirm_send": "yes"})
-    assert response.status_code == 422
+    assert response.status_code == 200
     assert "Key 被模型服务拒绝" in response.text
-    assert "不改，返回" in response.text
+    assert "复核已暂停" in response.text
