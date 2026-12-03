@@ -1,6 +1,6 @@
 [project]
 name = "cut-list"
-version = "0.1.6"
+version = "0.1.7"
 description = "开料图纸：按板材、锯缝与纹向排布板件，输出带件号和尺寸的可打印切割图。"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -192,6 +193,7 @@ def _replay(
     save: Callable[[], None],
     model: bool = False,
     claim: Callable[[], None] | None = None,
+    meta: dict[str, Any] | None = None,
 ) -> Any:
     if state["status"] != "running":
         raise TaskCancelled
@@ -200,6 +202,8 @@ def _replay(
         entry = state["journal"][index]
         if entry["kind"] != kind:
             raise RuntimeError(f"检查点顺序不一致：期望 {kind}，实际 {entry['kind']}")
+        if meta is not None and entry.get("meta") is not None and entry["meta"] != meta:
+            raise RuntimeError(f"检查点参数不一致：{kind}")
         state["cursor"] = index + 1
         return entry["result"]
     if model:
@@ -209,7 +213,10 @@ def _replay(
     result = call()
     if model:
         state["model_calls"] = int(state["model_calls"]) + 1
-    state["journal"].append({"kind": kind, "result": result})
+    entry = {"kind": kind, "result": result}
+    if meta is not None:
+        entry["meta"] = meta
+    state["journal"].append(entry)
     state["cursor"] = index + 1
     state["updated_at"] = now()
     save()
@@ -241,7 +248,17 @@ def _run(
     state: dict[str, Any], run: dict[str, Any], client: Any, save: Callable[[], None], claim: Callable[[], None]
 ) -> dict[str, Any]:
     def tool(name: str, args: dict[str, Any], context: dict[str, Any]) -> Any:
-        return _replay(state, "tool:" + name, lambda: review_mod.execute_tool(name, args, context), save)
+        return _replay(
+            state,
+            "tool:" + name,
+            lambda: review_mod.execute_tool(name, args, context),
+            save,
+            meta={
+                "tool": name,
+                "args": json.dumps(args, sort_keys=True, ensure_ascii=False, default=str),
+                "source_revision": int(state.get("source_revision", 1)),
+            },
+        )
 
     return review_mod.run_review(
         run, _ReplayClient(client, state, save, claim), model_label=state["model_label"], tool_executor=tool
