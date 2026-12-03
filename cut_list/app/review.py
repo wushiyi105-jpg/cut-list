@@ -4,11 +4,12 @@
 纹向、锯缝、坐标和利用率由 ``domain.layout.run()`` 重新计算，模型不能改
 数量或几何结果。工具不接受任意路径、SQL、未登记板材或件号。
 """
+
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -17,10 +18,7 @@ from cut_list.ports.model_client import ModelClient, ModelError
 
 MAX_STEPS = 5
 MAX_TEXT = 6000
-LIMITS = (
-    "只依据本机这次排布结果和领域层校验；不验证实际板材余料、锯台精度、"
-    "纹向标识、材料瑕疵或车间操作。"
-)
+LIMITS = "只依据本机这次排布结果和领域层校验；不验证实际板材余料、锯台精度、纹向标识、材料瑕疵或车间操作。"
 ALLOWED_TOOLS = {
     "plan_context": "读取本次排布摘要、指标、板材利用率和未排件数量；无参数。",
     "unplaced_parts": "读取未排件、超板件和原因；无参数。",
@@ -31,8 +29,19 @@ ALLOWED_TOOLS = {
 }
 SHEET_FIELDS = {"name", "width", "height", "util", "placement_count", "used_area", "waste_area"}
 PART_FIELDS = {
-    "status", "part", "dims", "grain", "sheet", "x", "y", "w", "h", "rotated",
-    "cut_no", "reason", "oversize",
+    "status",
+    "part",
+    "dims",
+    "grain",
+    "sheet",
+    "x",
+    "y",
+    "w",
+    "h",
+    "rotated",
+    "cut_no",
+    "reason",
+    "oversize",
 }
 
 
@@ -97,15 +106,17 @@ def _sheet_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for sheet in result.get("sheets") or []:
         placements = [item for item in sheet.get("placements") or [] if isinstance(item, dict)]
-        rows.append({
-            "name": _text(sheet.get("name"), 60),
-            "width": int(_num(sheet.get("width"))),
-            "height": int(_num(sheet.get("height"))),
-            "util": round(float(_num(sheet.get("util"))), 1),
-            "placement_count": len(placements),
-            "used_area": int(_num(sheet.get("used_area"))),
-            "waste_area": int(_num(sheet.get("waste_area"))),
-        })
+        rows.append(
+            {
+                "name": _text(sheet.get("name"), 60),
+                "width": int(_num(sheet.get("width"))),
+                "height": int(_num(sheet.get("height"))),
+                "util": round(float(_num(sheet.get("util"))), 1),
+                "placement_count": len(placements),
+                "used_area": int(_num(sheet.get("used_area"))),
+                "waste_area": int(_num(sheet.get("waste_area"))),
+            }
+        )
     return rows
 
 
@@ -116,25 +127,29 @@ def _full_sheets(result: dict[str, Any]) -> list[dict[str, Any]]:
         for item in sheet.get("placements") or []:
             if not isinstance(item, dict):
                 continue
-            placements.append({
-                "tag": _text(item.get("tag"), 60),
-                "part": _text(item.get("part"), 80),
-                "dims": _text(item.get("dims"), 40),
-                "w": int(_num(item.get("w"))),
-                "h": int(_num(item.get("h"))),
-                "x": int(_num(item.get("x"))),
-                "y": int(_num(item.get("y"))),
-                "rotated": bool(item.get("rotated")),
-                "grain": _text(item.get("grain"), 4),
-                "cut_no": int(_num(item.get("cut_no"))),
-            })
-        rows.append({
-            "name": _text(sheet.get("name"), 60),
-            "width": int(_num(sheet.get("width"))),
-            "height": int(_num(sheet.get("height"))),
-            "util": round(float(_num(sheet.get("util"))), 1),
-            "placements": placements,
-        })
+            placements.append(
+                {
+                    "tag": _text(item.get("tag"), 60),
+                    "part": _text(item.get("part"), 80),
+                    "dims": _text(item.get("dims"), 40),
+                    "w": int(_num(item.get("w"))),
+                    "h": int(_num(item.get("h"))),
+                    "x": int(_num(item.get("x"))),
+                    "y": int(_num(item.get("y"))),
+                    "rotated": bool(item.get("rotated")),
+                    "grain": _text(item.get("grain"), 4),
+                    "cut_no": int(_num(item.get("cut_no"))),
+                }
+            )
+        rows.append(
+            {
+                "name": _text(sheet.get("name"), 60),
+                "width": int(_num(sheet.get("width"))),
+                "height": int(_num(sheet.get("height"))),
+                "util": round(float(_num(sheet.get("util"))), 1),
+                "placements": placements,
+            }
+        )
     return rows
 
 
@@ -143,16 +158,18 @@ def _unplaced_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     for item in result.get("unplaced") or []:
         if not isinstance(item, dict):
             continue
-        rows.append({
-            "tag": _text(item.get("tag"), 60),
-            "part": _text(item.get("part"), 80),
-            "dims": _text(item.get("dims"), 40),
-            "w": int(_num(item.get("w"))),
-            "h": int(_num(item.get("h"))),
-            "grain": _text(item.get("grain"), 4),
-            "reason": _text(item.get("reason"), 160),
-            "oversize": bool(item.get("oversize")),
-        })
+        rows.append(
+            {
+                "tag": _text(item.get("tag"), 60),
+                "part": _text(item.get("part"), 80),
+                "dims": _text(item.get("dims"), 40),
+                "w": int(_num(item.get("w"))),
+                "h": int(_num(item.get("h"))),
+                "grain": _text(item.get("grain"), 4),
+                "reason": _text(item.get("reason"), 160),
+                "oversize": bool(item.get("oversize")),
+            }
+        )
     return rows
 
 
@@ -183,7 +200,8 @@ def build_context(record: dict[str, Any]) -> dict[str, Any]:
             "value": _text(item.get("value"), 80),
             "tone": _text(item.get("tone"), 20),
         }
-        for item in result.get("metrics") or [] if isinstance(item, dict)
+        for item in result.get("metrics") or []
+        if isinstance(item, dict)
     ]
     checks = [_text(item, 300) for item in result.get("checks") or []]
     summary = _text(result.get("summary"), 2000)
@@ -283,14 +301,18 @@ def _tool_part_context(context: dict[str, Any], args: dict[str, Any]) -> dict[st
         for item in sheet["placements"]:
             if item["tag"] == tag:
                 return {
-                    **item, "status": "placed", "sheet": sheet["name"],
+                    **item,
+                    "status": "placed",
+                    "sheet": sheet["name"],
                     "summary": f"{tag} {item['part']} {item['dims']}mm 在 {sheet['name']} 的 ({item['x']},{item['y']})。",
                     "meaning": "件号、尺寸、纹向和坐标来自领域层重算。",
                 }
     for item in context["_unplaced"]:
         if item["tag"] == tag:
             return {
-                **item, "status": "unplaced", "sheet": "",
+                **item,
+                "status": "unplaced",
+                "sheet": "",
                 "summary": f"{tag} {item['part']} {item['dims']}mm 未排：{item['reason']}。",
                 "meaning": "未排原因来自领域层；换板或改尺寸后需重新排布。",
             }
@@ -315,8 +337,7 @@ def _tool_cut_basis(context: dict[str, Any]) -> dict[str, Any]:
         "counts": counts,
         "unplaced": unplaced,
         "rules": (
-            "顺纹件不可旋转；相邻件至少留锯缝；超板件必须换板或改尺寸；"
-            "利用率只说明本次排布，不代表实际余料一定可用。"
+            "顺纹件不可旋转；相邻件至少留锯缝；超板件必须换板或改尺寸；利用率只说明本次排布，不代表实际余料一定可用。"
         ),
         "can_cut": counts["unplaced"] == 0,
         "blocking_tags": [item["tag"] for item in unplaced],
@@ -324,7 +345,8 @@ def _tool_cut_basis(context: dict[str, Any]) -> dict[str, Any]:
         "limits": LIMITS,
         "summary": (
             f"{counts['unplaced']} 件未排，{counts['oversize']} 件超板；当前不能直接出图。"
-            if unplaced else "全部件已排下，可进入打印和车间核对。"
+            if unplaced
+            else "全部件已排下，可进入打印和车间核对。"
         ),
     }
 
@@ -360,7 +382,9 @@ def _as_text(value: Any) -> str:
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -394,8 +418,10 @@ def _resolve_source(
             if row:
                 break
         if row is None:
-            row = next(({**item, "status": "unplaced", "sheet": ""}
-                        for item in context["_unplaced"] if item["tag"] == tag), None)
+            row = next(
+                ({**item, "status": "unplaced", "sheet": ""} for item in context["_unplaced"] if item["tag"] == tag),
+                None,
+            )
         if row is None:
             return None
         if not field:
@@ -424,7 +450,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -459,7 +487,9 @@ def _floor(context: dict[str, Any]) -> str:
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -471,9 +501,7 @@ def _parse_judgment(
     if SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
     counts = context["counts"]
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["unplaced"]:
         note = f"当前有 {counts['unplaced']} 件未排，其中 {counts['oversize']} 件超板，不能当作可直接开料。"
         if not any("未排" in item or "超板" in item for item in uncertainties):
@@ -490,7 +518,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -580,7 +610,9 @@ def _ensure_sections(body: str, context: dict[str, Any]) -> str:
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -601,15 +633,22 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "",
+    record: dict[str, Any], client: ModelClient, model_label: str = "", tool_executor: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record)
     public = _public_context(context)
-    first = execute_tool("plan_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "plan_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("plan_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "plan_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "max_steps"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -622,10 +661,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key_args = json.dumps(decision.args, ensure_ascii=False, sort_keys=True)
         if any(
@@ -634,30 +678,47 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
     judgment = _parse_judgment(client.judge_trace(public, history), context, history)
     explanation = _parse_explanation(client.explain_trace(public, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(public, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "无需复核", "low": "可出图", "medium": "先核对", "high": "不可直接开料",
+        "none": "无需复核",
+        "low": "可出图",
+        "medium": "先核对",
+        "high": "不可直接开料",
     }.get(judgment["severity"], judgment["severity"])
     return {
         "mode": "cut-list-review",
@@ -724,6 +785,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]

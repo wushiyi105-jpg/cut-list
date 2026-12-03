@@ -97,8 +97,7 @@ def test_failure_resumes_without_replaying_finished_tool(monkeypatch):
     assert executed == ["plan_context"]
     assert len(state["journal"]) == 1
 
-    state["status"] = "running"
-    state["last_error"] = ""
+    state = review_task.resume_task(state)
     state = _drive(state, rec, model)
     assert state["status"] == "done"
     assert executed.count("plan_context") == 1
@@ -154,3 +153,46 @@ def test_budget_stops_before_model_call():
     assert state["status"] == "paused"
     assert "上限" in state["last_error"]
     assert model.calls == 0
+
+
+class AlwaysTimeout(CountingModel):
+    def plan_trace(self, context, history):
+        self.calls += 1
+        raise ModelError("timeout", "模型请求超时")
+
+
+def test_failed_attempts_count_toward_budget():
+    rec = _record()
+    state = _task(rec, "failed-budget-key")
+    model = AlwaysTimeout()
+    for _ in range(review_task.MAX_MODEL_CALLS):
+        state = _drive(state, rec, model)
+        assert state["status"] == "paused"
+        state = review_task.resume_task(state)
+    assert state["attempts"] == review_task.MAX_MODEL_CALLS
+    state = _drive(state, rec, model)
+    assert state["status"] == "paused"
+    assert "上限" in state["last_error"]
+    assert model.calls == review_task.MAX_MODEL_CALLS
+
+
+def test_two_drivers_same_task_only_one_calls_model():
+    rec = _record()
+    baseline = CountingModel()
+    _drive(_task(rec, "baseline-key"), rec, baseline)
+    state = _task(rec, "lease-key")
+    model = CountingModel()
+    start = __import__("threading").Barrier(2)
+
+    def run() -> str:
+        start.wait()
+        try:
+            _drive(dict(state), rec, model)
+            return "done"
+        except review_task.TaskConflict:
+            return "conflict"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: run(), range(2)))
+    assert sorted(results) == ["conflict", "done"]
+    assert model.calls == baseline.calls

@@ -3,10 +3,17 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from cut_list.app import review_task
 from cut_list.app.review import ReviewError, build_context, execute_tool, run_review
 from cut_list.app.service import execute
 from cut_list.iface.config import PRODUCT
 from cut_list.ports.model_client import ModelError
+
+
+def _fp() -> str:
+    from cut_list.iface import web
+
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
 
 
 class ReviewModel:
@@ -154,6 +161,12 @@ def test_clean_plan_two_step_branch():
     assert "全部件已排下" in review["memo"]["body"] or "没有未排件" in review["memo"]["body"]
 
 
+def _confirm_fp() -> str:
+    from cut_list.iface import web
+
+    return review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 def test_review_page_consent_save_conflict_and_export(client, monkeypatch):
     client.post(
         "/app/settings/ai",
@@ -176,7 +189,11 @@ def test_review_page_consent_save_conflict_and_export(client, monkeypatch):
     assert refused.status_code == 400
     assert "没有向模型发请求" in refused.text
 
-    started = client.post(f"/app/plans/{plan_id}/review", data={"confirm_send": "yes"}, follow_redirects=False)
+    started = client.post(
+        f"/app/plans/{plan_id}/review",
+        data={"confirm_send": "yes", "config_fingerprint": _fp()},
+        follow_redirects=False,
+    )
     assert started.status_code == 303
     review_url = started.headers["location"]
     page = client.get(review_url)
@@ -246,7 +263,7 @@ def test_review_model_failure_does_not_save_review(client, monkeypatch):
             raise ModelError("auth", "Key 被模型服务拒绝")
 
     monkeypatch.setattr("cut_list.iface.web.build_model_client", lambda config: FailModel())
-    response = client.post(f"/app/plans/{plan_id}/review", data={"confirm_send": "yes"})
+    response = client.post(f"/app/plans/{plan_id}/review", data={"confirm_send": "yes", "config_fingerprint": _fp()})
     assert response.status_code == 200
     assert "Key 被模型服务拒绝" in response.text
     assert "复核已暂停" in response.text
